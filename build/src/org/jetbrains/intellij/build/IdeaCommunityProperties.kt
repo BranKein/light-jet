@@ -39,6 +39,7 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   "intellij.performanceTesting",
   "intellij.grazie",
   "intellij.copyright",
+  "intellij.vcs.gitlab",
 )
 
 internal suspend fun createCommunityBuildContext(
