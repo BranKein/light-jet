@@ -258,7 +258,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 
 ### 5. 기록, 커밋, 태그
 
-1. 제품 변경은 기능별로 나눠서 커밋합니다. 한 커밋에는 같은 목적의 플러그인만 넣습니다. 메시지는 `- <keyword>: <message>` 형식을 따르고, 끝에 세션이 정한 Co-Authored-By 줄을 붙입니다. r1의 예:
+1. 제품 변경은 기능별로 나눠서 커밋합니다. 한 커밋에는 같은 목적의 플러그인만 넣습니다. 메시지는 `- <keyword>: <message>` 형식을 따릅니다. Claude 세션은 세션이 정한 Co-Authored-By 줄을 끝에 붙이고, Codex는 사용자의 Codex 규칙(`~/.codex/AGENTS.md`)에 따라 붙이지 않습니다. r1의 예:
    - `- feat: add LightJet bundled plugin exclusion list` (제외 목록 구조와 `check`만, 목록은 비어 있거나 첫 묶음만)
    - `- feat: remove IDE Features Trainer from LightJet`
    - `- feat: remove extra keymaps from LightJet`
@@ -286,9 +286,11 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 
 ### 문제가 생기면
 
-- 의존성 검사가 실패하면: 그 플러그인을 이번 묶음에서 빼고 다음 단계로 미룹니다. 이 문서에 이유를 적습니다.
-- 빌드가 실패하면: 오류가 제외 목록 때문인지 확인합니다. 원인이 분명하지 않으면 멈추고 사용자에게 알립니다.
-- 유지 기능이 깨지면: 원인 플러그인을 찾을 때까지 묶음을 반으로 나눠서 다시 빌드합니다. 찾으면 그 플러그인은 남기고, 이유를 [번들 플러그인 목록](lightjet-bundled-plugins.md)에 적은 뒤 사용자에게 알립니다.
+단계를 맡은 에이전트는 아래 어떤 경우에도 스스로 고치거나 묶음을 바꾸지 않습니다. 병합, 태그, 푸시를 하지 않고 멈춘 뒤, 무엇이 왜 실패했는지 보고합니다. 단계 브랜치와 커밋은 그대로 둡니다. 다음 처리는 사용자가 정합니다.
+
+- 의존성 검사가 실패하면: 보고합니다. 사용자가 정하면, 그 플러그인을 이번 묶음에서 빼고 다음 단계로 미룹니다.
+- 빌드가 실패하면: 오류 줄과 함께 보고합니다.
+- 유지 기능이 깨지면: 보고합니다. 사용자가 정하면, 원인 플러그인을 찾을 때까지 묶음을 반으로 나눠 다시 빌드합니다. 찾은 플러그인은 남기고, 이유를 [번들 플러그인 목록](lightjet-bundled-plugins.md)에 적습니다.
 - 앞 단계로 되돌리려면: `~/LightJet-builds/lightjet-r(N-1).dmg`를 다시 설치합니다. 코드는 `lightjet-r(N-1)` 태그에서 확인할 수 있습니다.
 - 사용자 설정은 `~/Library/Application Support/JetBrains/IdeaIC2026.2`에 남습니다. 제거한 플러그인의 설정이 남아 있어도 문제가 되지 않으므로 지우지 마세요.
 
@@ -301,6 +303,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - **설치 파일 빌드는 캐시 덕분에 짧음 (r1).** r1에서는 약 3분 30초가 걸렸습니다. 많이 걸리면 캐시가 깨진 것이니 기록해 두세요. 대신 DMG 수정 시각이 빌드 시작 뒤인지는 매번 확인합니다.
 - **빠른 확인 방법 (r1).** 실행 로그의 `Loaded bundled plugins:` 줄을 쉼표로 나눈 개수가 제거한 플러그인 수만큼 줄어야 합니다(r0 62개 → r1 54개).
 - **화면 확인의 한계 (r1).** 측정과 확인을 하는 동안 사용자가 다른 창을 쓰고 있을 수 있습니다. `screencapture`로는 LightJet 창이 앞에 올 때만 볼 수 있고, 메뉴나 Settings를 여는 조작은 하지 않았습니다. 이런 항목은 jar 안의 파일(예: `keymaps/*.xml`)로 대신 확인하거나 "건너뜀"으로 적습니다.
+- **지시 충돌로 시작 전에 멈춤 (r2).** Codex 에이전트는 작업 지시와 문서나 `~/.codex/AGENTS.md`가 조금만 달라도 멈춥니다. r2에서 두 번 멈췄습니다: 커밋의 Co-Authored-By 줄(Codex 규칙은 금지), 그리고 "문제가 생기면"의 우회 절차(지시는 즉시 중단). 지시를 바꿀 때는 이 문서도 같이 맞추세요.
 - **hdiutil 경고.** `hdiutil attach/detach`가 deprecated 경고를 내지만 동작에는 문제가 없습니다.
 
 ## 단계별 기록
