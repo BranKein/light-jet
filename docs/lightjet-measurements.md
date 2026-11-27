@@ -1,0 +1,101 @@
+# LightJet measurements
+
+## Method
+
+Use this method for every measurement, so that results from different builds can be compared.
+The script is `docs/lightjet-measure.sh`.
+
+### What is measured
+
+| Value | Meaning | Source |
+| --- | --- | --- |
+| Startup time | From the moment the app process starts until scanning and indexing of the project have finished. This is the number in the LightJet startup notification. | `LightJet startup time:` line in `idea.log` |
+| JVM → project open | From JVM start until the project window opens. The launcher's time before the JVM starts (about 0.5 s) is not included. | `[ms]` column of the line `was added to the list of open projects` in `idea.log` |
+| Idle CPU | Average CPU use during 60 s of idle. 100% means one full core. | Process CPU time from `ps -o time=`, divided by wall time |
+| Footprint | Memory the process uses, on the same basis as the Memory column in Activity Monitor. This is the main RAM number. | `phys_footprint` from `footprint -p <pid>` |
+| RSS | Resident memory, including shared pages. For reference. | `ps -o rss=` |
+| Heap used / committed | Java heap in use, and heap reserved from the OS. | `jcmd <pid> GC.heap_info` |
+| Max heap | The `-Xmx` value actually in effect. | `jcmd <pid> VM.flags` (`MaxHeapSize`) |
+
+How the startup timer decides that indexing has finished: it checks every 0.1 s whether the IDE is in dumb mode or the scanner is running or has queued tasks. When all of these have stayed quiet for 5 s, the start of that quiet period is the end point. The 5 s wait only delays the notification and is not included in the number.
+
+### Conditions
+
+- Machine: Apple M1 Pro, 8 cores, 32 GB RAM, on power.
+- Project: `~/IdeaProjects/yometeku`, with indexes already built (warm start).
+- Plugins: the bundled plugins of the build plus the Marketplace plugins in `docs/lightjet-marketplace-plugins.md`.
+- Settings: `confirmExit=false` in `options/ide.general.xml`, so the script can quit the app without a dialog.
+- Nobody touches the screen during the run. Other apps may stay open, but avoid starting builds or heavy work.
+- Run 1 is a warm-up and is left out. Runs 2–6 are measured and the median is reported.
+
+### Steps per run
+
+1. Launch with `open -na LightJet.app --args <project>`.
+2. Wait for the `LightJet startup time:` line in `idea.log`.
+3. Wait 60 s so that startup background work can finish.
+4. Sample idle CPU for 60 s.
+5. Read footprint, RSS, heap and max heap.
+6. Quit with AppleScript, wait for the process to end, and wait 5 s more.
+
+### Max heap
+
+The default in the build is `-Xmx2048m` (`bin/idea.vmoptions`).
+To try another value without rebuilding, create a user vmoptions file that overrides the build's file:
+
+```
+~/Library/Application Support/JetBrains/IdeaIC2026.2/idea.vmoptions
+```
+
+Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
+Check the `max_heap_mb` column of the results to confirm which value was in effect.
+
+## Baseline 2: max heap 2048m vs 4096m (2026-11-28)
+
+- Build: `lightjet-dev` at `da5f59e56bc7` plus the LightJet SVG icon, installed at `/Applications/LightJet.app`. Java and all original bundled plugins are still included.
+- Marketplace plugins: Material Theme UI Lite `26.0.0`, Atom Material Icons `210.0.2`, plantuml4idea `7.15.0-IJ2023.2`.
+- 4096m was set with a user vmoptions file. The IntelliJ IDEA the user uses day to day also runs with `-Xmx4096m`.
+- Medians of runs 2–6, measured with the method above. Run 1 is the warm-up and is left out.
+
+| Max heap | Startup time | JVM → project open | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2048m (default) | 6.485 s | 2.002 s | 1,689 MB | 2,027 MB | 514 / 1,012 MB | 4.35% |
+| 4096m | 6.237 s | 2.020 s | 1,717 MB | 2,058 MB | 518 / 1,066 MB | 4.16% |
+
+Per-run values:
+
+| Max heap | Run | Startup | Project open | Footprint | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2048m | 1 (warm-up) | 9.763 s | 2.292 s | 1,888 MB | 513 / 1,227 MB | 4.70% |
+| 2048m | 2 | 7.522 s | 1.905 s | 1,703 MB | 440 / 1,027 MB | 4.50% |
+| 2048m | 3 | 6.485 s | 2.136 s | 1,814 MB | 525 / 1,116 MB | 4.31% |
+| 2048m | 4 | 6.855 s | 2.064 s | 1,538 MB | 422 / 857 MB | 4.36% |
+| 2048m | 5 | 6.193 s | 2.002 s | 1,689 MB | 514 / 1,012 MB | 4.01% |
+| 2048m | 6 | 6.236 s | 1.930 s | 1,677 MB | 569 / 992 MB | 4.35% |
+| 4096m | 1 (warm-up) | 7.670 s | 2.146 s | 1,884 MB | 384 / 1,218 MB | 4.08% |
+| 4096m | 2 | 8.390 s | 1.987 s | 1,731 MB | 518 / 1,066 MB | 4.23% |
+| 4096m | 3 | 6.237 s | 2.028 s | 1,650 MB | 674 / 988 MB | 4.10% |
+| 4096m | 4 | 6.135 s | 2.020 s | 1,789 MB | 505 / 1,374 MB | 4.01% |
+| 4096m | 5 | 6.333 s | 2.010 s | 1,717 MB | 535 / 1,558 MB | 4.65% |
+| 4096m | 6 | 6.217 s | 2.075 s | 1,648 MB | 443 / 994 MB | 4.16% |
+
+Findings:
+
+- At idle, max heap makes almost no difference. The differences are smaller than the spread between runs. `-Xmx` is only a ceiling: the heap stays at about 1 GB committed either way. A larger max heap matters only under load, where it lets the heap grow further before memory runs short.
+- Idle CPU is about 4%, twice the 2.11% of Baseline 1. Baseline 1 waited longer after startup before sampling (indexing end + 10 s + 60 s, measured on the first dumb-mode task), so some startup background work may still be running 60 s after the notification. Not yet checked.
+- Startup time includes a second full scan on every launch (`File type change`, see `docs/lightjet-todo.md`).
+
+## Baseline 1: before lightweighting (2026-11-28, earlier method)
+
+This set used an earlier method: "indexing done" was the end of the first dumb-mode task in `idea.log`, which misses the second scan, and idle sampling started 60 s after indexing done + 10 s of quiet. Its startup numbers cannot be compared with Baseline 2.
+
+- Build: `LightJet-262.11879.SNAPSHOT-aarch64.dmg` without the startup timer. Same plugins as Baseline 2. Max heap 2048m.
+
+| Run | Launch → project open | Launch → indexing done | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (warm-up) | 5.08 s | 7.62 s | 1,883 MB | 2,169 MB | 619 / 1,104 MB | 2.16% |
+| 2 | 3.71 s | 4.21 s | 1,755 MB | 1,997 MB | 669 / 928 MB | 1.89% |
+| 3 | 3.55 s | 4.74 s | 1,881 MB | 2,147 MB | 433 / 1,075 MB | 2.74% |
+| 4 | 3.65 s | 4.44 s | 1,696 MB | 1,938 MB | 399 / 849 MB | 2.11% |
+| **Median 2–4** | **3.65 s** | **4.44 s** | **1,755 MB** | **1,997 MB** | **433 / 928 MB** | **2.11%** |
+
+An earlier set mistakenly loaded the full Material Theme UI `14.1.0` (`com.chrisrm.idea.MaterialThemeUI`) instead of Lite. That set used about 1.2 GB footprint and about 260 MB heap at similar times, so Material Theme UI Lite appears to add about 0.5 GB at idle. This needs a check with the plugin disabled.

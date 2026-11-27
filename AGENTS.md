@@ -106,4 +106,4 @@ Available via ijproxy or JetBrains MCP. Use these for semantic operations; avoid
 
 ## Individual Preferences
 
-**Local Preferences:** @./.ai/local.md
+Read the [LightJet project rules](./.ai/local.md) before working on this fork.
