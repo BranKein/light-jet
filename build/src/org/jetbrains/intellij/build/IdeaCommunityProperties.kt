@@ -115,6 +115,8 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
     @Suppress("SpellCheckingInspection")
     qodanaProductProperties = QodanaProductProperties("QDJVMC", "Qodana Community for JVM")
     additionalVmOptions = persistentListOf("-Dllm.show.ai.promotion.window.on.start=false")
+    // LightJet: default max heap 4096m instead of 2048m. Idle memory measured the same with both.
+    customJvmMemoryOptions = mapOf("-Xmx" to "4096m")
   }
 
   override val baseFileName: String
