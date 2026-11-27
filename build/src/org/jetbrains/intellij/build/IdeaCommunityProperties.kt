@@ -40,6 +40,13 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   "intellij.grazie",
   "intellij.copyright",
   "intellij.vcs.gitlab",
+  // r2: Java optional tools
+  "intellij.java.byteCodeViewer",
+  "intellij.java.decompiler",
+  "intellij.java.i18n",
+  "intellij.java.coverage",
+  "intellij.eclipse",
+  "intellij.javaFX.community",
 )
 
 internal suspend fun createCommunityBuildContext(
