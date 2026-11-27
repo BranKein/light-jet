@@ -36,6 +36,9 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   "intellij.keymap.eclipse",
   "intellij.keymap.visualStudio",
   "intellij.keymap.netbeans",
+  "intellij.performanceTesting",
+  "intellij.grazie",
+  "intellij.copyright",
 )
 
 internal suspend fun createCommunityBuildContext(
