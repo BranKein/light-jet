@@ -22,6 +22,16 @@ print "run\tstartup_s\tjvm_to_project_open_s\tmax_heap_mb\tfootprint_mb\trss_mb\
 ms_now() { python3 -I -c 'import time;print(int(time.time()*1000))'; }
 idea_pid() { pgrep -f "$APP/Contents/MacOS/idea" | head -1; }
 # CPU time of the process in centiseconds (ps prints [hh:]mm:ss.cc)
+# idea.log rolls over to idea.1.log at about 10 MB, also in the middle of a run.
+# log_since prints the log from the line where the run started, across a roll-over.
+log_inode() { stat -f %i "$LOG" 2>/dev/null || echo 0; }
+log_since() {
+  if [[ $(log_inode) == $start_inode ]]; then
+    tail -n +$start_line "$LOG" 2>/dev/null
+  else
+    tail -n +$start_line "${LOG%.log}.1.log" 2>/dev/null; cat "$LOG" 2>/dev/null
+  fi
+}
 cpu_cs() { ps -o time= -p $1 | awk -F'[:.]' '{ if (NF==4) print ($1*3600+$2*60+$3)*100+$4; else print ($1*60+$2)*100+$3 }'; }
 
 if [[ -n $(idea_pid) ]]; then print "LightJet is already running; quit it first"; exit 1; fi
@@ -29,17 +39,18 @@ if [[ -n $(idea_pid) ]]; then print "LightJet is already running; quit it first"
 for r in $(seq 1 $RUNS); do
   print "== run $r"
   start_line=$(( $(wc -l < "$LOG" 2>/dev/null || echo 0) + 1 ))
+  start_inode=$(log_inode)
   open -na "$APP" --args "$PROJ"
 
   timer_line=""
   for i in $(seq 1 $((TIMEOUT*2))); do
-    timer_line=$(tail -n +$start_line "$LOG" 2>/dev/null | grep -m1 "LightJet startup time:")
+    timer_line=$(log_since | grep -m1 "LightJet startup time:")
     [[ -n $timer_line ]] && break
     /bin/sleep 0.5
   done
   if [[ -z $timer_line ]]; then print "no startup notification within ${TIMEOUT}s"; exit 1; fi
   pid=$(idea_pid)
-  chunk=$(tail -n +$start_line "$LOG")
+  chunk=$(log_since)
   startup=$(print -r -- "$timer_line" | sed -E 's/.*LightJet startup time: ([0-9.]+)s.*/\1/')
   proj_line=$(print -r -- "$chunk" | grep -m1 "was added to the list of open projects")
   proj_ms=$(print -r -- "$proj_line" | sed -E 's/^[^[]*\[ *([0-9]+)\].*/\1/')
@@ -61,7 +72,7 @@ for r in $(seq 1 $RUNS); do
   used=$(print -r -- "$heap" | grep -oE 'used [0-9]+K' | head -1 | grep -oE '[0-9]+')
   comm=$(print -r -- "$heap" | grep -oE 'committed [0-9]+K' | head -1 | grep -oE '[0-9]+')
   print "$r\t$startup\t$proj_s\t$maxheap_mb\t$fp_mb\t$rss\t$((${used:-0}/1024))\t$((${comm:-0}/1024))\t$cpu" >> "$RES"
-  tail -n +$start_line "$LOG" > "$OUT/idea-run$r.log"
+  log_since > "$OUT/idea-run$r.log"
 
   osascript -e 'tell application "LightJet" to quit' >/dev/null 2>&1
   for i in $(seq 1 60); do [[ -z $(idea_pid) ]] && break; /bin/sleep 1; done
