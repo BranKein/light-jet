@@ -31,6 +31,8 @@ val MAVEN_ARTIFACTS_ADDITIONAL_MODULES: PersistentList<String> = persistentListO
 
 // LightJet: bundled plugins removed from the product, by release. See docs/lightjet-plugin-removal.md.
 private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
+  // r1: learning, keymaps, optional tools
+  "intellij.featuresTrainer",
 )
 
 internal suspend fun createCommunityBuildContext(
