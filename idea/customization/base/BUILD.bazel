@@ -23,6 +23,9 @@ jvm_library(
         "@lib//:kotlin-stdlib",
         "//platform/platform-impl:ide-impl",
         "//platform/platform-util-io:ide-util-io",
+        "//platform/core-api:core",
+        "//platform/ide-core",
+        "@lib//:kotlinx-coroutines-core",
     ],
 )
 
@@ -40,6 +43,8 @@ jvm_library(
         ":base",
         "//platform/platform-impl:ide-impl_test_lib",
         "//platform/platform-util-io:ide-util-io_test_lib",
+        "//platform/core-api:core_test_lib",
+        "//platform/ide-core:ide-core_test_lib",
     ],
 )
 ### auto-generated section `build intellij.idea.customization.base` end

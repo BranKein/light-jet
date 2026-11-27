@@ -13,5 +13,10 @@
     <applicationService serviceInterface="com.intellij.openapi.ui.DialogBackgroundImageProvider"
                         serviceImplementation="com.intellij.openapi.wm.impl.IdeaDialogBackgroundImageProvider"
                         overrides="true"/>
+
+    <!-- LightJet: startup time notification -->
+    <postStartupActivity implementation="com.intellij.idea.customization.base.lightjet.LightJetStartupTimeActivity"/>
+    <notificationGroup id="LightJet Startup Time" displayType="BALLOON"
+                       bundle="messages.LightJetBundle" key="notification.group.startup.time"/>
   </extensions>
 </idea-plugin>
