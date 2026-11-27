@@ -177,7 +177,8 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
    ```sh
    python3 -I docs/lightjet-plugin-deps.py /Applications/LightJet.app check featuresTrainer,keymap-eclipse,...
    ```
-   `OK`가 아니면 진행하지 말고, 결과를 이 문서에 적은 뒤 사용자에게 물어보세요.
+   앞 단계에서 뺀 폴더는 이미 앱에 없으므로 `not in the app: ...` 줄이 나옵니다. 그 줄에 앞 단계의 폴더만 있고 `X requires Y` 줄이 없으면 통과입니다. 이번 단계의 폴더만 넣어서 한 번 더 실행하면 `OK`가 나와야 합니다.
+   통과하지 못하면 진행하지 말고, 결과를 이 문서에 적은 뒤 사용자에게 물어보세요.
 5. 마켓플레이스 플러그인의 의존성도 확인합니다. 지금 쓰는 3개 플러그인(Material Theme UI Lite, Atom Material Icons, plantuml4idea)은 플랫폼만 필수로 요구합니다 ([마켓플레이스 플러그인](lightjet-marketplace-plugins.md)). 새 플러그인을 설치했다면 그 플러그인의 `plugin.xml`도 확인하세요.
 
 ### 2. 변경과 빌드
