@@ -82,6 +82,7 @@ The first LightJet change should reuse those mechanisms after it checks the reso
 6. Leave shared indexing, the JVM runtime, and common process APIs in place until checks show a viable replacement or removal path.
 7. Use the smallest scope that meets the performance goal. If disabling plugins meets it, the user can defer custom packaging.
 
+The [plugin removal plan](lightjet-plugin-removal.md) lists the exclusion stages, the checks for each stage, and the release tags.
 Plan the full exclusion list first. Apply and verify one dependency group at a time.
 Use one reversible commit per group when the user requests commits. Keep sync changes and feature work in separate commits.
 

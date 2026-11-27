@@ -1,0 +1,310 @@
+# LightJet 번들 플러그인 제거 계획
+
+이 문서만 읽고도 제거 작업을 이어서 할 수 있도록 썼습니다.
+먼저 [프로젝트 규칙](../.ai/local.md), [계획](lightjet-plan.md), [브랜치 전략](lightjet-branch-strategy.md)을 읽으세요.
+제거 대상은 사용자가 [번들 플러그인 목록](lightjet-bundled-plugins.md)에서 **제거**로 표시한 플러그인입니다.
+
+## 현재 상태
+
+진행 상황은 이 표에서 관리합니다. 한 단계를 끝낼 때마다 표를 고치세요.
+
+| 단계 | 태그 | 상태 | 내용 |
+| --- | --- | --- | --- |
+| r0 | `lightjet-r0` | 기준점. 아직 태그 없음 | 제거 전. 브랜딩, 시작 시간 타이머, 기본 최대 힙 4096m |
+| r1 | `lightjet-r1` | 할 일 | 학습, 키맵, 부가 도구 |
+| r2 | `lightjet-r2` | 할 일 | Java 부가 도구 |
+| r3 | `lightjet-r3` | 할 일 | 빌드 도구 연동 (Gradle, Maven) |
+| r4 | `lightjet-r4` | 할 일 | 테스트 프레임워크 연동 |
+| r5 | `lightjet-r5` | 할 일 | Groovy, Properties |
+| r6 | `lightjet-r6` | 할 일 | Kotlin |
+| r7 | `lightjet-r7` | 할 일 | 플랫폼 부가 도구 |
+
+r0 태그는 첫 작업을 시작하기 전에 `lightjet-dev`의 그 시점 커밋에 붙입니다.
+r0의 측정값으로는 [측정 기록](lightjet-measurements.md)의 Baseline 2 중 4096m 행을 씁니다.
+
+## 제거 순서
+
+의존성이 적고 위험이 낮은 묶음부터 진행합니다.
+각 단계는 앞 단계까지 제거한 상태에 더해서 제거합니다.
+2026-11-28에 `/Applications/LightJet.app`(r0과 같은 플러그인 구성)을 `docs/lightjet-plugin-deps.py`로 검사했습니다. r1부터 r7까지 각 단계의 누적 제거 목록 모두, 남는 플러그인의 필수 의존성을 깨뜨리지 않았습니다.
+
+괄호 안은 모듈 이름과 설치된 앱의 `Contents/plugins` 아래 폴더 이름입니다.
+
+### r1. 학습, 키맵, 부가 도구
+
+다른 플러그인이 필수로 의존하지 않는 묶음입니다.
+
+- IDE Features Trainer (`intellij.featuresTrainer`, `featuresTrainer`). 시작 화면의 Learn과 온보딩 투어도 이 플러그인이 제공합니다. [할 일 목록](lightjet-todo.md)의 해당 항목도 함께 확인하세요.
+- Eclipse keymap (`intellij.keymap.eclipse`, `keymap-eclipse`)
+- Visual Studio keymap (`intellij.keymap.visualStudio`, `keymap-visualStudio`)
+- NetBeans keymap (`intellij.keymap.netbeans`, `keymap-netbeans`)
+- Performance Testing (`intellij.performanceTesting`, `performanceTesting`). Git에는 선택적 연동만 있습니다.
+- Grazie (`intellij.grazie`, `grazie`). plantuml4idea에는 선택적 연동만 있습니다.
+- Copyright (`intellij.copyright`, `copyright`). Images에는 선택적 연동만 있습니다.
+- GitLab (`intellij.vcs.gitlab`, `vcs-gitlab`)
+
+단계별 확인:
+- 시작 화면에 Learn 탭이 없고, Help 메뉴에 학습 항목이 없습니다.
+- Settings > Keymap 목록에 Eclipse, Visual Studio, NetBeans가 없습니다.
+- Git 기능 전체와 PlantUML 미리보기, 이미지 보기가 그대로 동작합니다.
+
+### r2. Java 부가 도구
+
+모두 Java 플러그인 위에서 동작하는 부가 기능입니다. Java 플러그인 자체는 남깁니다.
+
+- Bytecode Viewer (`intellij.java.byteCodeViewer`, `java-byteCodeViewer`)
+- Java Decompiler (`intellij.java.decompiler`, `java-decompiler`)
+- Java internationalization (`intellij.java.i18n`, `java-i18n`)
+- Java Coverage (`intellij.java.coverage`, `java-coverage`)
+- Eclipse integration (`intellij.eclipse`, `eclipse`)
+- JavaFX (`intellij.javaFX.community`, `javaFX`)
+
+단계별 확인:
+- Java 파일의 편집, 색상, 심볼 이동, Find Usages가 동작합니다.
+- 소스가 없는 라이브러리 클래스로 이동하면, 디컴파일된 코드 대신 메서드 시그니처만 있는 스텁이 보이는 것이 정상입니다.
+
+### r3. 빌드 도구 연동
+
+Gradle과 Maven 프로젝트 가져오기 기능을 뺍니다. 같은 묶음 안에서 서로 의존하므로 한 번에 제거합니다.
+Kotlin과 Maven이 필수로 의존하는 Artifact resolver(`intellij.java.aetherDependencyResolver.plugin`)는 r6까지 남깁니다.
+
+- Declarative Gradle language (`intellij.android.gradle.declarative.lang.ide`, `android-gradle-declarative-lang-ide`)
+- Android Gradle DSL (`intellij.android.gradle.dsl`, `android-gradle-dsl`)
+- Gradle for Java (`intellij.gradle.java.plugin`, `gradle-java-plugin`)
+- Gradle (`intellij.gradle.plugin`, `gradle-plugin`)
+- Maven (`intellij.maven.plugin`, `maven-plugin`)
+- Artifacts Repository Search (`intellij.repository.search`, `repository-search`)
+
+단계별 확인:
+- Gradle 또는 Maven 파일이 있는 프로젝트를 열어도 가져오기 알림이 뜨지 않고, Gradle과 Maven 도구 창이 없습니다.
+- `build.gradle`과 `pom.xml`이 여전히 열리고 색상이 보입니다. 이 시점에는 Groovy와 XML 지원이 남아 있습니다.
+
+### r4. 테스트 프레임워크 연동
+
+- JUnit (`intellij.junit`, `junit`)
+- TestNG (`intellij.testng`, `testng`)
+
+Test Runner(`intellij.platform.testRunner.plugin`)는 제거할 수 없습니다. 필수 플러그인인 Java IDE customization이 이 플러그인의 `intellij.platform.testRunner` 모듈에 필수로 의존합니다.
+
+단계별 확인:
+- 테스트 파일을 열어도 편집기 왼쪽 여백에 실행 아이콘이 없습니다. 파일 편집은 그대로 됩니다.
+
+### r5. Groovy, Properties
+
+Properties는 Groovy, Gradle for Java, Java i18n, Maven이 필수로 의존합니다. 그래서 이 플러그인들이 모두 빠진 뒤인 이 단계에서 제거합니다.
+
+- Groovy (`intellij.groovy`, `Groovy`)
+- Groovy live templates (`intellij.groovy.live.templates`, `groovy-live-templates`)
+- Groovy scripting (`intellij.groovy.scripting`, `groovy-scripting`)
+- Properties (`intellij.properties`, `properties`)
+
+단계별 확인:
+- `.groovy`와 `.gradle` 파일에 TextMate의 groovy 번들로 색상이 입혀집니다.
+- `.properties` 파일이 열리고 편집됩니다. 어떤 방식으로 색상이 표시되는지 기록하세요.
+
+### r6. Kotlin
+
+가장 큰 플러그인이라 따로 측정합니다. 시작 시간과 메모리가 가장 크게 바뀔 것으로 예상합니다.
+
+- Kotlin (`kotlin.plugin`, `Kotlin`). 소스에서는 `KotlinPluginBuilder.MAIN_KOTLIN_PLUGIN_MODULE`로 참조합니다.
+- Compose IDE support (`intellij.compose.ide.plugin`, `compose-ide-plugin`). Kotlin에 필수로 의존합니다.
+- Artifact resolver (`intellij.java.aetherDependencyResolver.plugin`, `java-aetherDependencyResolver-plugin`). Kotlin과 Maven만 이 플러그인을 필수로 사용합니다.
+
+단계별 확인:
+- `.kt`와 `.kts` 파일에 TextMate의 kotlin 번들로 색상이 입혀집니다.
+- 실행할 때마다 생기는 두 번째 전체 스캔(`File type change`)이 아직 있는지 `idea.log`에서 확인하고 기록하세요. 원인을 찾을 단서가 됩니다.
+
+### r7. 플랫폼 부가 도구
+
+플랫폼 기본 목록(`DEFAULT_BUNDLED_PLUGINS`)에 있는 플러그인입니다.
+계획에서는 빌드로 확인할 때까지 남기기로 했었기 때문에 마지막에 제거합니다.
+
+- Structural Search (`intellij.platform.structuralSearch.plugin`, `platform-structuralSearch-plugin`)
+- Services (`intellij.platform.execution.serviceView.plugin`, `platform-execution-serviceView-plugin`)
+- TODO (`intellij.platform.todo.plugin`, `platform-todo-plugin`)
+
+단계별 확인:
+- Find in Files, Search Everywhere, Replace in Files가 동작합니다.
+- TODO와 Services 도구 창이 없습니다.
+
+### 이번 계획에서 빼는 것
+
+- DevKit Runtime(`intellij.dev`)은 평소 사용용 `light-jet`에서만 뺍니다. 개발용 `light-jet-dev`에는 남깁니다. 두 변형이 아직 분리되지 않았으므로, 변형을 나눈 뒤에 따로 진행합니다.
+- Test Runner는 위의 이유로 남깁니다.
+- 목록에서 아무 표시도 하지 않은 플러그인(예: TOML)은 보류이므로 남깁니다.
+
+## 제거하는 방법
+
+제품 정의 파일 한 곳만 고칩니다. 원본 소스를 삭제하거나 플랫폼 공통 목록을 고치지 않습니다.
+이렇게 하면 원본을 병합할 때 충돌이 거의 생기지 않습니다.
+
+[IdeaCommunityProperties.kt](../build/src/org/jetbrains/intellij/build/IdeaCommunityProperties.kt)에서 `productLayout.bundledPluginModules`를 정하는 부분을 다음 모양으로 바꿉니다.
+r1에서 이 구조를 처음 만들고, 다음 단계부터는 목록에 한 묶음씩 추가합니다.
+
+```kotlin
+// LightJet: bundled plugins removed from the product, by release. See docs/lightjet-plugin-removal.md.
+private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
+  // r1: learning, keymaps, optional tools
+  "intellij.featuresTrainer",
+  "intellij.keymap.eclipse",
+  // ...
+)
+```
+
+```kotlin
+    val bundledPlugins = IDEA_BUNDLED_PLUGINS + sequenceOf(
+      "intellij.javaFX.community"
+    )
+    val unknownExclusions = LIGHTJET_EXCLUDED_PLUGINS - bundledPlugins.toSet()
+    check(unknownExclusions.isEmpty()) { "LightJet excludes plugins that are not bundled: $unknownExclusions" }
+    productLayout.bundledPluginModules = bundledPlugins.removeAll(LIGHTJET_EXCLUDED_PLUGINS)
+```
+
+`check`는 원본이 플러그인 이름을 바꾸거나 옮겼을 때, 제외 목록이 아무 효과 없이 지나가는 일을 막습니다.
+
+참고:
+- `productLayout.buildAllCompatiblePlugins = true` 때문에, 번들에서 뺀 플러그인도 별도 ZIP으로 빌드될 수 있습니다. 패키지 내용에는 영향이 없고 빌드 시간만 늘어납니다. 이 설정을 바꾸려면 사용자에게 먼저 물어보세요.
+- 모듈 이름은 설치된 앱의 폴더 이름과 다릅니다. 예를 들어 `intellij.platform.todo.plugin`의 폴더는 `platform-todo-plugin`입니다. 위 단계 목록에 둘 다 적어 두었습니다.
+
+## 단계마다 하는 작업
+
+### 1. 준비
+
+1. 사용량을 확인합니다: `node ~/.claude/scripts/claude-usage.mjs --json`. 설치 파일 빌드와 측정(6회, 회당 약 2–3분)에 시간이 오래 걸리므로, 한도가 가까우면 시작하지 마세요.
+2. `lightjet-dev`의 작업 트리가 깨끗한지 확인하고, 단계 브랜치를 만듭니다: `git switch -c lightjet/remove-rN lightjet-dev`.
+3. r1을 시작하기 전이라면 기준점 태그를 만듭니다: `git tag -a lightjet-r0 -m "LightJet r0: before plugin removal"`.
+4. 의존성을 검사합니다. 지금 설치된 앱과, 이번 단계까지의 누적 제거 목록(폴더 이름)을 넣습니다.
+   ```sh
+   python3 -I docs/lightjet-plugin-deps.py /Applications/LightJet.app check featuresTrainer,keymap-eclipse,...
+   ```
+   `OK`가 아니면 진행하지 말고, 결과를 이 문서에 적은 뒤 사용자에게 물어보세요.
+5. 마켓플레이스 플러그인의 의존성도 확인합니다. 지금 쓰는 3개 플러그인(Material Theme UI Lite, Atom Material Icons, plantuml4idea)은 플랫폼만 필수로 요구합니다 ([마켓플레이스 플러그인](lightjet-marketplace-plugins.md)). 새 플러그인을 설치했다면 그 플러그인의 `plugin.xml`도 확인하세요.
+
+### 2. 변경과 빌드
+
+1. 위의 "제거하는 방법"대로 제외 목록에 이번 묶음을 추가합니다.
+2. 빌드 스크립트가 컴파일되는지 확인합니다: `./bazel.cmd build //build:build`.
+3. 설치 파일을 빌드합니다. 오래 걸리므로 백그라운드로 실행하고, 끝날 때까지 기다리세요. 걸린 시간을 기록에 남기세요.
+   ```sh
+   ./installers.cmd -Dintellij.build.target.os=current -Dintellij.build.target.arch=current
+   ```
+   결과물은 `out/idea-ce/artifacts/LightJet-262.11879.SNAPSHOT-aarch64.dmg`입니다. 종료 코드와 DMG 생성 시각을 확인하세요.
+4. 빌드 로그에서 제외한 플러그인 때문에 생긴 오류나 경고(`unresolved`, `not found`, 제외한 모듈 이름)를 찾습니다.
+5. 롤백할 수 있도록 DMG를 저장소 밖에 보관합니다: `~/LightJet-builds/lightjet-rN.dmg`.
+
+### 3. 설치
+
+1. LightJet을 종료합니다: `osascript -e 'tell application "LightJet" to quit'`. 프로세스가 남아 있으면 `pkill -f /Applications/LightJet.app/Contents/MacOS/idea`.
+2. 설치합니다.
+   ```sh
+   hdiutil attach -nobrowse out/idea-ce/artifacts/LightJet-262.11879.SNAPSHOT-aarch64.dmg
+   rm -rf /Applications/LightJet.app
+   ditto "/Volumes/<마운트된 볼륨>/LightJet.app" /Applications/LightJet.app
+   hdiutil detach "/Volumes/<마운트된 볼륨>"
+   ```
+3. JetBrains Toolbox는 LightJet을 IntelliJ IDEA Community로 인식해서 업데이트를 권합니다. 업데이트를 누르면 LightJet이 원본 IDEA로 바뀌므로 누르지 마세요. 사용자에게도 같은 내용을 알려 주세요.
+
+### 4. 검증
+
+아래 항목을 모두 확인하고, 결과를 "단계별 기록"에 적습니다.
+확인하지 못한 항목은 건너뛴 이유와 함께 적습니다.
+
+**A. 패키지 내용 (자동)**
+
+- `ls /Applications/LightJet.app/Contents/plugins`에 이번 단계까지 제거한 폴더가 하나도 없습니다.
+- 앞 단계의 목록과 비교해서, 이번 단계에서 뺀 것 말고는 사라진 폴더가 없습니다. 목록은 `~/LightJet-builds/lightjet-rN-plugins.txt`로 저장합니다.
+- 패키지 크기를 기록합니다: `du -sh /Applications/LightJet.app`, DMG 크기.
+
+**B. 실행 로그 (자동)**
+
+`~/IdeaProjects/yometeku`를 열고, 시작 시간 알림이 뜬 뒤 `~/Library/Logs/JetBrains/IdeaIC2026.2/idea.log`의 이번 실행 부분을 확인합니다.
+
+- ` ERROR `가 앞 단계보다 늘지 않았습니다. r0 시점의 로그에는 0개였습니다. 새로 생긴 오류는 모두 원인을 적습니다.
+- 플러그인 로딩 문제가 없습니다. `PluginException`, `Problems found loading plugins`, `requires plugin`, `is not loaded`, `disabled because`를 검색합니다.
+- 마켓플레이스 플러그인 3개가 로드됐습니다. `Loaded custom plugins` 줄에 세 플러그인이 모두 있어야 합니다.
+- 제거한 플러그인 ID가 `Loaded bundled plugins` 줄에 없습니다.
+
+**C. 기능 확인**
+
+에이전트가 화면을 확인할 수 있으면 직접 확인합니다. 이전 세션에서 화면 기록 권한을 받았으므로 `screencapture`로 화면을 찍어 볼 수 있습니다.
+화면을 볼 수 없거나 조작이 필요한 항목은, 확인할 목록을 정리해서 사용자에게 요청하세요.
+
+매 단계 확인하는 유지 기능:
+- 폴더와 기존 프로젝트를 엽니다. 프로젝트 뷰, 탭, 키맵이 그대로입니다.
+- Java, Markdown, JSON, YAML, Shell, HTML 파일에서 색상과 편집이 동작합니다.
+- Find in Files와 Search Everywhere가 동작합니다.
+- Java 심볼 이동과 Find Usages가 동작합니다.
+- Git: 로그, 변경 비교, 커밋 대화상자, 브랜치 전환이 동작합니다. 테스트용 로컬 저장소에서 확인하세요.
+- Terminal이 열리고, 프로젝트 폴더에서 시작합니다.
+- Markdown 미리보기와 Mermaid 다이어그램이 보입니다.
+- PlantUML 미리보기가 보입니다.
+- Material Theme UI Lite 테마와 Atom Material Icons 아이콘이 적용되어 있습니다.
+- GitHub 연동 메뉴가 있습니다.
+- 시작 시간 알림이 뜹니다.
+
+여기에 그 단계의 "단계별 확인" 항목을 더합니다.
+
+**D. 측정 (자동)**
+
+[측정 방법](lightjet-measurements.md#method)을 그대로 따릅니다. 화면을 건드리지 않는 상태에서 실행하세요.
+
+```sh
+docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
+```
+
+`lightjet-measurements.md`에 `## rN: <묶음 이름> (<날짜>)` 절을 추가합니다. 중앙값 표, 실행별 표, 앞 단계와 비교한 차이를 적습니다.
+수치가 나빠졌거나 실행 간 편차가 크면 원인을 짐작하지 말고 그대로 적습니다.
+
+### 5. 기록, 커밋, 태그
+
+1. 제품 변경은 기능별로 나눠서 커밋합니다. 한 커밋에는 같은 목적의 플러그인만 넣습니다. 메시지는 `- <keyword>: <message>` 형식을 따르고, 끝에 세션이 정한 Co-Authored-By 줄을 붙입니다. r1의 예:
+   - `- feat: add LightJet bundled plugin exclusion list` (제외 목록 구조와 `check`만, 목록은 비어 있거나 첫 묶음만)
+   - `- feat: remove IDE Features Trainer from LightJet`
+   - `- feat: remove extra keymaps from LightJet`
+   - `- feat: remove Performance Testing, Grazie and Copyright from LightJet`
+   - `- feat: remove GitLab integration from LightJet`
+   커밋은 변경하면서 바로 만들고, 빌드와 검증은 그 단계의 커밋을 모두 만든 뒤 한 번에 해도 됩니다. 검증에서 문제가 나오면 고친 내용을 새 커밋으로 추가합니다.
+2. 이 문서의 "현재 상태" 표와 "단계별 기록"을 갱신하고, [측정 기록](lightjet-measurements.md)에 결과를 추가합니다. [번들 플러그인 목록](lightjet-bundled-plugins.md)에는 제거한 항목에 `rN에서 제거`를 덧붙입니다. 문서는 제품 변경과 따로 커밋합니다: `- docs: record rN plugin removal results`.
+3. 다음 조건을 모두 만족하면 사용자에게 묻지 않고 병합, 태그, 푸시까지 진행합니다.
+   - 의존성 검사가 `OK`입니다.
+   - 빌드와 설치가 성공했습니다.
+   - 검증 A, B, D를 통과했습니다.
+   - 검증 C에서 실패한 항목이 없습니다. 확인하지 못한 항목은 "건너뜀"으로 이유와 함께 기록하고, 마지막 보고에 따로 적습니다.
+
+   하나라도 만족하지 않으면 병합하지 말고 멈춥니다. 단계 브랜치와 커밋은 그대로 두고, 무엇이 왜 실패했는지 보고합니다.
+4. 병합하고 태그를 붙입니다.
+   ```sh
+   git switch lightjet-dev
+   git merge --no-ff lightjet/remove-rN -m "- chore: merge rN plugin removal"
+   git tag -a lightjet-rN -m "LightJet rN: <묶음 이름>. Removed: <모듈 목록>. Startup <초>, footprint <MB>."
+   git push origin lightjet-dev lightjet-rN
+   ```
+   r0 태그를 이번에 만들었다면 함께 푸시합니다: `git push origin lightjet-r0`.
+5. 병합한 단계 브랜치는 지웁니다: `git branch -d lightjet/remove-rN`.
+6. 마지막 보고에는 태그와 커밋 SHA, 제거한 플러그인, 측정 중앙값과 앞 단계 대비 차이, 건너뛴 검증 항목을 적습니다.
+
+### 문제가 생기면
+
+- 의존성 검사가 실패하면: 그 플러그인을 이번 묶음에서 빼고 다음 단계로 미룹니다. 이 문서에 이유를 적습니다.
+- 빌드가 실패하면: 오류가 제외 목록 때문인지 확인합니다. 원인이 분명하지 않으면 멈추고 사용자에게 알립니다.
+- 유지 기능이 깨지면: 원인 플러그인을 찾을 때까지 묶음을 반으로 나눠서 다시 빌드합니다. 찾으면 그 플러그인은 남기고, 이유를 [번들 플러그인 목록](lightjet-bundled-plugins.md)에 적은 뒤 사용자에게 알립니다.
+- 앞 단계로 되돌리려면: `~/LightJet-builds/lightjet-r(N-1).dmg`를 다시 설치합니다. 코드는 `lightjet-r(N-1)` 태그에서 확인할 수 있습니다.
+- 사용자 설정은 `~/Library/Application Support/JetBrains/IdeaIC2026.2`에 남습니다. 제거한 플러그인의 설정이 남아 있어도 문제가 되지 않으므로 지우지 마세요.
+
+## 단계별 기록
+
+단계를 마칠 때마다 아래 형식으로 추가합니다.
+
+```
+### rN (<날짜>, 커밋 <sha>)
+
+- 제거: <모듈 목록>
+- 의존성 검사: OK
+- 빌드: 성공, DMG <크기>, 패키지 <크기>
+- 로그: ERROR <개수> (앞 단계 <개수>), 플러그인 로딩 문제 <없음/내용>
+- 기능 확인: <통과 / 실패 항목과 내용 / 건너뛴 항목과 이유>
+- 측정 중앙값: 시작 <초>, footprint <MB>, idle CPU <%> (앞 단계 대비 <차이>)
+- 메모: <예상 밖의 일, 다음 단계에 넘길 것>
+```
+
+아직 마친 단계가 없습니다.

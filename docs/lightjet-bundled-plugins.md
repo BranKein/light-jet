@@ -14,6 +14,7 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - **보류**하려면 그대로 두세요.
 
 실제로 제거할 때는 남길 기능이 해당 모듈에 의존하는지 먼저 확인합니다.
+제거 순서와 검증 방법은 [제거 계획](lightjet-plugin-removal.md)에 있습니다.
 
 ## 개발용과 평소 사용용
 
@@ -30,7 +31,7 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [x] **Bookmarks** (`intellij.platform.bookmarks.plugin`). 파일이나 줄을 북마크로 저장해 빠르게 다시 이동할 수 있게 합니다.
 - [x] **Grid Core** (`intellij.grid.core.plugin`). CSV 등 표 형식 데이터를 표시하는 공용 구성요소입니다. 제거 전에 의존성을 확인해야 합니다.
 - [x] **Navigation Bar** (`intellij.platform.navbar.plugin`). 프로젝트에서 현재 파일의 위치를 보여 주고 다른 폴더나 파일로 이동하게 해 줍니다.
-- [ ] **Test Runner** (`intellij.platform.testRunner.plugin`). 테스트 결과를 보여 주고 실패한 테스트로 이동하게 해 줍니다. **제거**
+- [ ] **Test Runner** (`intellij.platform.testRunner.plugin`). 테스트 결과를 보여 주고 실패한 테스트로 이동하게 해 줍니다. **제거** → 제거 불가. 필수 플러그인인 Java IDE customization이 필수로 의존합니다 ([제거 계획](lightjet-plugin-removal.md)).
 - [x] **Recent Files** (`intellij.platform.recentFiles.plugin`). 최근에 사용한 파일과 위치를 다시 엽니다.
 - [ ] **Structural Search** (`intellij.platform.structuralSearch.plugin`). 코드 구조를 기준으로 패턴을 검색하고 바꿉니다. **제거**
 - [x] **Structure View** (`intellij.platform.structureView.plugin`). 현재 파일의 함수, 클래스, 문서 섹션 등을 목록으로 보여 줍니다.
