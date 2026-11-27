@@ -33,6 +33,9 @@ val MAVEN_ARTIFACTS_ADDITIONAL_MODULES: PersistentList<String> = persistentListO
 private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   // r1: learning, keymaps, optional tools
   "intellij.featuresTrainer",
+  "intellij.keymap.eclipse",
+  "intellij.keymap.visualStudio",
+  "intellij.keymap.netbeans",
 )
 
 internal suspend fun createCommunityBuildContext(
