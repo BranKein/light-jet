@@ -39,7 +39,7 @@ How the startup timer decides that indexing has finished: it checks every 0.1 s 
 
 ### Max heap
 
-The default in the build is `-Xmx2048m` (`bin/idea.vmoptions`).
+The default in the build is `-Xmx4096m` (`bin/idea.vmoptions`), since commit `6b0a774b3c62`. Baseline 2 was measured before that, when the default was 2048m.
 To try another value without rebuilding, create a user vmoptions file that overrides the build's file:
 
 ```
@@ -48,6 +48,36 @@ To try another value without rebuilding, create a user vmoptions file that overr
 
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
+
+## r1: learning, keymaps, optional tools (2026-11-28)
+
+- Build: `lightjet/remove-r1` at `9cbe69121890`. Removed: Features Trainer, Eclipse, Visual Studio and NetBeans keymaps, Performance Testing, Grazie, Copyright, GitLab.
+- Max heap 4096m (build default, no user vmoptions). Same Marketplace plugins as Baseline 2.
+- Medians of runs 2–6. The comparison is with the Baseline 2 4096m row (r0).
+
+| Stage | Startup time | JVM → project open | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| r0 (Baseline 2, 4096m) | 6.237 s | 2.020 s | 1,717 MB | 2,058 MB | 518 / 1,066 MB | 4.16% |
+| r1 | 5.810 s | 1.889 s | 1,434 MB | 1,767 MB | 464 / 768 MB | 4.10% |
+| Change | -0.427 s | -0.131 s | -283 MB | -291 MB | -54 / -298 MB | -0.06 pt |
+
+Per-run values:
+
+| Run | Startup | Project open | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (warm-up) | 7.484 s | 2.322 s | 1,427 MB | 1,774 MB | 510 / 768 MB | 4.20% |
+| 2 | 8.125 s | 3.038 s | 1,356 MB | 1,704 MB | 608 / 704 MB | 4.10% |
+| 3 | 5.923 s | 1.795 s | 1,437 MB | 1,769 MB | 453 / 768 MB | 4.31% |
+| 4 | 5.766 s | 1.925 s | 1,525 MB | 1,850 MB | 389 / 854 MB | 4.11% |
+| 5 | 5.705 s | 1.871 s | 1,434 MB | 1,767 MB | 497 / 1,162 MB | 4.08% |
+| 6 | 5.810 s | 1.889 s | 1,414 MB | 1,743 MB | 464 / 738 MB | 3.95% |
+
+Findings:
+
+- Footprint and RSS dropped by about 290 MB, more than the spread between runs.
+- Startup is about 0.4 s faster. Run 2 was slow again (8.1 s), as in Baseline 2 (8.4 s).
+- Idle CPU did not change.
+- A first attempt stopped at run 3 because idea.log rolled over; the script was fixed and all six runs were measured again. The stopped attempt is not used.
 
 ## Baseline 2: max heap 2048m vs 4096m (2026-11-28)
 

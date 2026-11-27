@@ -10,8 +10,8 @@
 
 | 단계 | 태그 | 상태 | 내용 |
 | --- | --- | --- | --- |
-| r0 | `lightjet-r0` | 기준점. 아직 태그 없음 | 제거 전. 브랜딩, 시작 시간 타이머, 기본 최대 힙 4096m |
-| r1 | `lightjet-r1` | 할 일 | 학습, 키맵, 부가 도구 |
+| r0 | `lightjet-r0` | 기준점 | 제거 전. 브랜딩, 시작 시간 타이머, 기본 최대 힙 4096m |
+| r1 | `lightjet-r1` | 완료 (2026-11-28) | 학습, 키맵, 부가 도구 |
 | r2 | `lightjet-r2` | 할 일 | Java 부가 도구 |
 | r3 | `lightjet-r3` | 할 일 | 빌드 도구 연동 (Gradle, Maven) |
 | r4 | `lightjet-r4` | 할 일 | 테스트 프레임워크 연동 |
@@ -171,7 +171,7 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
 ### 1. 준비
 
 1. 사용량을 확인합니다: `node ~/.claude/scripts/claude-usage.mjs --json`. 설치 파일 빌드와 측정(6회, 회당 약 2–3분)에 시간이 오래 걸리므로, 한도가 가까우면 시작하지 마세요.
-2. `lightjet-dev`의 작업 트리가 깨끗한지 확인하고, 단계 브랜치를 만듭니다: `git switch -c lightjet/remove-rN lightjet-dev`.
+2. 단계마다 새 브랜치에서 작업합니다. `lightjet-dev`에 직접 커밋하지 마세요. `lightjet-dev`의 작업 트리가 깨끗하고 앞 단계가 병합되어 있는지(`git tag --list 'lightjet-r*'`) 확인한 뒤, 단계 브랜치를 만듭니다: `git switch -c lightjet/remove-rN lightjet-dev`. 앞 단계의 브랜치를 이어서 쓰지 않습니다.
 3. r1을 시작하기 전이라면 기준점 태그를 만듭니다: `git tag -a lightjet-r0 -m "LightJet r0: before plugin removal"`.
 4. 의존성을 검사합니다. 지금 설치된 앱과, 이번 단계까지의 누적 제거 목록(폴더 이름)을 넣습니다.
    ```sh
@@ -291,6 +291,17 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 앞 단계로 되돌리려면: `~/LightJet-builds/lightjet-r(N-1).dmg`를 다시 설치합니다. 코드는 `lightjet-r(N-1)` 태그에서 확인할 수 있습니다.
 - 사용자 설정은 `~/Library/Application Support/JetBrains/IdeaIC2026.2`에 남습니다. 제거한 플러그인의 설정이 남아 있어도 문제가 되지 않으므로 지우지 마세요.
 
+## 문제와 교훈
+
+앞 단계에서 겪은 문제입니다. 같은 실수를 하지 않도록 단계를 시작하기 전에 읽으세요. 새로 겪은 문제는 여기에 추가합니다.
+
+- **idea.log가 실행 도중 넘어감 (r1).** `idea.log`는 약 10MB가 되면 `idea.1.log`로 바뀌고 새 파일이 생깁니다. r1의 첫 측정은 3회째 실행에서 "no startup notification within 180s"로 멈췄습니다. 앱은 정상으로 떠 있었고(시작 시간 6.036초), 스크립트가 옛 줄 번호로 새 파일을 읽은 탓이었습니다. 지금은 `lightjet-measure.sh`가 이 경우를 처리합니다. 로그를 직접 볼 때도 `idea.1.log`를 함께 확인하고, 측정이 멈추면 앱이 정말 뜨지 않았는지부터 확인하세요. 멈춘 측정은 결과 폴더 이름을 바꿔 두고 처음부터 다시 실행합니다(6회 모두).
+- **빌드 로그의 제외 모듈 이름은 문제가 아님 (r1).** 설치 파일 빌드 로그에 `intellij.vcs.git.performanceTesting`, `intellij.properties.copyright`처럼 제외한 플러그인 이름이 들어간 jar가 나옵니다. 남는 플러그인의 선택적 모듈이라 함께 패키지되고, 실행할 때 상대 플러그인이 없으면 로드되지 않습니다. 실행 로그에 ERROR나 로딩 문제가 없으면 넘어가도 됩니다.
+- **설치 파일 빌드는 캐시 덕분에 짧음 (r1).** r1에서는 약 3분 30초가 걸렸습니다. 많이 걸리면 캐시가 깨진 것이니 기록해 두세요. 대신 DMG 수정 시각이 빌드 시작 뒤인지는 매번 확인합니다.
+- **빠른 확인 방법 (r1).** 실행 로그의 `Loaded bundled plugins:` 줄을 쉼표로 나눈 개수가 제거한 플러그인 수만큼 줄어야 합니다(r0 62개 → r1 54개).
+- **화면 확인의 한계 (r1).** 측정과 확인을 하는 동안 사용자가 다른 창을 쓰고 있을 수 있습니다. `screencapture`로는 LightJet 창이 앞에 올 때만 볼 수 있고, 메뉴나 Settings를 여는 조작은 하지 않았습니다. 이런 항목은 jar 안의 파일(예: `keymaps/*.xml`)로 대신 확인하거나 "건너뜀"으로 적습니다.
+- **hdiutil 경고.** `hdiutil attach/detach`가 deprecated 경고를 내지만 동작에는 문제가 없습니다.
+
 ## 단계별 기록
 
 단계를 마칠 때마다 아래 형식으로 추가합니다.
@@ -307,4 +318,16 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 메모: <예상 밖의 일, 다음 단계에 넘길 것>
 ```
 
-아직 마친 단계가 없습니다.
+### r1 (2026-11-28, 커밋 9cbe69121890)
+
+- 제거: `intellij.featuresTrainer`, `intellij.keymap.eclipse`, `intellij.keymap.visualStudio`, `intellij.keymap.netbeans`, `intellij.performanceTesting`, `intellij.grazie`, `intellij.copyright`, `intellij.vcs.gitlab`
+- 의존성 검사: OK
+- 빌드: 성공. 설치 파일 빌드 약 3분 30초(02:59:49–03:03:15), DMG 767MB, 패키지 2.3GB(`du -sh`). r0의 패키지 크기는 기록이 없습니다.
+- 패키지 내용: 플러그인 폴더 62개 → 54개. 사라진 폴더는 이번 단계의 8개뿐입니다.
+- 로그: ERROR 0 (앞 단계 0). 플러그인 로딩 문제 없음. 마켓플레이스 플러그인 3개 로드됨. `Loaded bundled plugins` 62개 → 54개, 제거한 플러그인 없음. 측정 6회 실행의 로그도 모두 ERROR 0.
+- 기능 확인
+  - 통과: yometeku 프로젝트가 열리고 프로젝트 뷰가 보입니다. Material Theme UI Lite 테마, Atom Material Icons 아이콘, 시작 시간 알림(10.828s), 사이드바의 GitHub 도구 창 아이콘을 화면으로 확인했습니다.
+  - 통과: 앱의 jar에 남은 키맵은 `$default`, Mac, macOS, Emacs, Sublime이고 Eclipse, Visual Studio, NetBeans는 없습니다.
+  - 건너뜀: 시작 화면의 Learn 탭, Help 메뉴, Settings > Keymap 화면, 파일 편집, 검색, Git, Terminal, Markdown/Mermaid/PlantUML 미리보기. 사용자가 화면을 쓰고 있어 메뉴와 대화상자를 조작하지 않았습니다. 사용자에게 확인을 부탁합니다.
+- 측정 중앙값(2–6회): 시작 5.810초, footprint 1,434MB, idle CPU 4.10% (r0 대비 -0.427초, -283MB, -0.06%p). 자세한 값은 [측정 기록](lightjet-measurements.md)에 있습니다.
+- 메모: 첫 측정은 idea.log가 넘어가면서 3회째에 멈췄습니다. 스크립트를 고치고 6회를 처음부터 다시 측정했습니다("문제와 교훈" 참고).

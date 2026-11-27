@@ -46,7 +46,7 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 
 - [x] **Java** (`intellij.java.plugin`). Java 편집, 자동완성, 코드 검사, 리팩터링, 실행 및 디버깅을 지원합니다.
 - [x] **Java IDE customization** (`intellij.java.ide.customization`). IDE에 Java 전용 설정과 동작을 추가합니다. 현재 제품에서 필수입니다.
-- [ ] **Copyright** (`intellij.copyright`). 파일에 저작권 문구를 넣거나 갱신합니다. **제거**
+- [ ] **Copyright** (`intellij.copyright`). 파일에 저작권 문구를 넣거나 갱신합니다. **제거** (r1에서 제거)
 - [ ] **Properties** (`intellij.properties`). Java의 .properties 파일과 리소스 번들을 편집할 때 사용합니다. **제거**
 - [x] **Terminal** (`intellij.terminal`). IDE 안에서 셸을 열고 명령을 실행합니다.
 - [x] **TextMate Bundles** (`intellij.textmate.plugin`). TextMate 문법을 사용해 여러 언어의 코드에 색상을 입힙니다.
@@ -64,7 +64,7 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [x] **Git** (`intellij.vcs.git`). Git 상태, 로그, 변경 비교, 커밋, 브랜치 작업을 지원합니다.
 - [x] **Commit dialog** (`intellij.vcs.git.commit.modal`). Git 커밋을 별도 대화상자에서 진행할 수 있게 합니다.
 - [x] **GitHub** (`intellij.vcs.github`). GitHub의 Pull Request 등을 IDE에서 처리할 수 있게 합니다.
-- [ ] **GitLab** (`intellij.vcs.gitlab`). GitLab의 Merge Request 등을 IDE에서 처리할 수 있게 합니다. **제거**
+- [ ] **GitLab** (`intellij.vcs.gitlab`). GitLab의 Merge Request 등을 IDE에서 처리할 수 있게 합니다. **제거** (r1에서 제거)
 - [ ] **Groovy scripting** (`intellij.groovy.scripting`). Groovy 스크립트 파일을 지원합니다. **제거**
 - [ ] **Groovy** (`intellij.groovy`). Groovy 문법 강조, 자동완성, 코드 분석을 제공합니다. **제거**
 - [ ] **Groovy live templates** (`intellij.groovy.live.templates`). 짧은 키워드를 Groovy 코드 조각으로 펼쳐 줍니다. **제거**
@@ -80,14 +80,14 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [x] **Mermaid** (`intellij.mermaid`). 지원되는 미리보기에서 Mermaid 다이어그램을 그립니다.
 - [x] **MCP Server** (`intellij.mcpserver`). 외부 MCP 클라이언트가 IDE 도구를 사용할 수 있게 합니다.
 - [x] **WebP** (`intellij.webp`). WebP 이미지 파일을 지원합니다.
-- [ ] **Grazie** (`intellij.grazie`). 지원하는 텍스트의 맞춤법, 문법, 문체를 검사합니다. **제거**
-- [ ] **IDE Features Trainer** (`intellij.featuresTrainer`). IDE 기능을 직접 따라 해 볼 수 있는 튜토리얼을 제공합니다. **제거**
+- [ ] **Grazie** (`intellij.grazie`). 지원하는 텍스트의 맞춤법, 문법, 문체를 검사합니다. **제거** (r1에서 제거)
+- [ ] **IDE Features Trainer** (`intellij.featuresTrainer`). IDE 기능을 직접 따라 해 볼 수 있는 튜토리얼을 제공합니다. **제거** (r1에서 제거)
 - [ ] **TOML** (`intellij.toml`). TOML 파일 편집을 지원합니다.
 - [ ] **Kotlin** (`kotlin.plugin`). Kotlin 편집, 자동완성, 코드 검사, 리팩터링, 실행 구성을 지원합니다. **제거**
-- [ ] **Eclipse keymap** (`intellij.keymap.eclipse`). Eclipse 방식의 키보드 단축키를 제공합니다. **제거**
-- [ ] **Visual Studio keymap** (`intellij.keymap.visualStudio`). Visual Studio 방식의 키보드 단축키를 제공합니다. **제거**
-- [ ] **NetBeans keymap** (`intellij.keymap.netbeans`). NetBeans 방식의 키보드 단축키를 제공합니다. **제거**
-- [ ] **Performance Testing** (`intellij.performanceTesting`). 스크립트로 IDE 작업을 반복 실행해 성능을 측정합니다. **제거**
+- [ ] **Eclipse keymap** (`intellij.keymap.eclipse`). Eclipse 방식의 키보드 단축키를 제공합니다. **제거** (r1에서 제거)
+- [ ] **Visual Studio keymap** (`intellij.keymap.visualStudio`). Visual Studio 방식의 키보드 단축키를 제공합니다. **제거** (r1에서 제거)
+- [ ] **NetBeans keymap** (`intellij.keymap.netbeans`). NetBeans 방식의 키보드 단축키를 제공합니다. **제거** (r1에서 제거)
+- [ ] **Performance Testing** (`intellij.performanceTesting`). 스크립트로 IDE 작업을 반복 실행해 성능을 측정합니다. **제거** (r1에서 제거)
 - [ ] **Compose IDE support** (`intellij.compose.ide.plugin`). Compose 개발에 필요한 IDE 도구를 제공합니다. **제거**
 
 ## Community 제품 추가 구성

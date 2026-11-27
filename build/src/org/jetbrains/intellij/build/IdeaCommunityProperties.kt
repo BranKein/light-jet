@@ -29,6 +29,19 @@ val MAVEN_ARTIFACTS_ADDITIONAL_MODULES: PersistentList<String> = persistentListO
   "intellij.space.java.jps",
 ) + JewelMavenArtifacts.STANDALONE.keys
 
+// LightJet: bundled plugins removed from the product, by release. See docs/lightjet-plugin-removal.md.
+private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
+  // r1: learning, keymaps, optional tools
+  "intellij.featuresTrainer",
+  "intellij.keymap.eclipse",
+  "intellij.keymap.visualStudio",
+  "intellij.keymap.netbeans",
+  "intellij.performanceTesting",
+  "intellij.grazie",
+  "intellij.copyright",
+  "intellij.vcs.gitlab",
+)
+
 internal suspend fun createCommunityBuildContext(
   options: BuildOptions,
   projectHome: Path = COMMUNITY_ROOT.communityRoot,
@@ -58,9 +71,12 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
       "intellij.idea.community.customization",
     )
 
-    productLayout.bundledPluginModules = IDEA_BUNDLED_PLUGINS + sequenceOf(
+    val bundledPlugins = IDEA_BUNDLED_PLUGINS + sequenceOf(
       "intellij.javaFX.community"
     )
+    val unknownExclusions = LIGHTJET_EXCLUDED_PLUGINS - bundledPlugins.toSet()
+    check(unknownExclusions.isEmpty()) { "LightJet excludes plugins that are not bundled: $unknownExclusions" }
+    productLayout.bundledPluginModules = bundledPlugins.removeAll(LIGHTJET_EXCLUDED_PLUGINS)
 
     productLayout.prepareCustomPluginRepositoryForPublishedPlugins = false
     productLayout.buildAllCompatiblePlugins = true
