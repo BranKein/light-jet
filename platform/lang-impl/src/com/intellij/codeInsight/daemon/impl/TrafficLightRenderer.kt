@@ -60,6 +60,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.openapi.project.DumbService.Companion.isDumb
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.UnindexedFilesScannerExecutor
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.registry.Registry
 import com.intellij.psi.PsiCompiledElement
@@ -456,6 +457,12 @@ open class TrafficLightRenderer private constructor(
       }
       else {
         AllIcons.General.InspectionsOKEmpty
+      }
+      // LightJet: no "Analyzing…" text while on-demand indexing waits for a feature that needs it.
+      if (isDumb && project.getUserData(UnindexedFilesScannerExecutor.LIGHTJET_INDEXING_START_GATE)?.isCompleted == false) {
+        return AnalyzerStatus(AllIcons.General.InspectionsPause, title, details, uiController)
+          .withState(InspectionsState.INDEXING)
+          .withAnalyzingType(AnalyzingType.SUSPENDED)
       }
       return if (isDumb) {
         val indexingMessage = if (Registry.`is`("editor.show.indexing.as.analyzing"))
