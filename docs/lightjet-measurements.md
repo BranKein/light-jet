@@ -49,6 +49,32 @@ To try another value without rebuilding, create a user vmoptions file that overr
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
 
+## r2: Java optional tools (2026-11-28)
+
+- Build: `lightjet/remove-r2` at `8f37be7c3e68`. Removed: Bytecode Viewer, Java Decompiler, Java internationalization, Java Coverage, Eclipse integration, JavaFX.
+- Max heap 4096 MB in all six runs. Same measurement script and Marketplace plugins as r1. No settings changed.
+- Output: `~/LightJet-builds/measure-r2`. The previous failed-quit output directory was renamed and excluded. All six fresh runs completed; each log has ERROR 0 and no plugin loading problem matches.
+- Medians of runs 2–6:
+
+| Stage | Startup time | JVM → project open | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| r1 | 5.810 s | 1.889 s | 1,434 MB | 1,767 MB | 464 / 768 MB | 4.10% |
+| r2 | 5.038 s | 1.507 s | 1,591 MB | 1,863 MB | 458 / 868 MB | 4.13% |
+| Change | -0.772 s | -0.382 s | +157 MB | +96 MB | -6 / +100 MB | +0.03 pt |
+
+Per-run values:
+
+| Run | Startup | Project open | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 (warm-up) | 5.501 s | 1.624 s | 1,614 MB | 1,874 MB | 351 / 776 MB | 3.80% |
+| 2 | 4.940 s | 1.515 s | 1,674 MB | 1,918 MB | 479 / 868 MB | 3.93% |
+| 3 | 5.122 s | 1.507 s | 1,591 MB | 1,863 MB | 449 / 1,240 MB | 4.28% |
+| 4 | 4.939 s | 1.462 s | 1,589 MB | 1,840 MB | 458 / 802 MB | 4.13% |
+| 5 | 5.201 s | 1.525 s | 1,161 MB | 1,413 MB | 223 / 364 MB | 5.74% |
+| 6 | 5.038 s | 1.467 s | 1,712 MB | 1,959 MB | 570 / 906 MB | 3.90% |
+
+Startup and project opening were faster than r1. Median footprint, RSS and committed heap increased. Run 5 had lower memory and higher idle CPU than the other measured runs; the cause was not checked. These results do not establish a memory improvement.
+
 ## r1: learning, keymaps, optional tools (2026-11-28)
 
 - Build: `lightjet/remove-r1` at `9cbe69121890`. Removed: Features Trainer, Eclipse, Visual Studio and NetBeans keymaps, Performance Testing, Grazie, Copyright, GitLab.

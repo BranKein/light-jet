@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | r0 | `lightjet-r0` | 기준점 | 제거 전. 브랜딩, 시작 시간 타이머, 기본 최대 힙 4096m |
 | r1 | `lightjet-r1` | 완료 (2026-11-28) | 학습, 키맵, 부가 도구 |
-| r2 | `lightjet-r2` | 할 일 | Java 부가 도구 |
+| r2 | `lightjet-r2` | 완료 (2026-11-28) | Java 부가 도구 |
 | r3 | `lightjet-r3` | 할 일 | 빌드 도구 연동 (Gradle, Maven) |
 | r4 | `lightjet-r4` | 할 일 | 테스트 프레임워크 연동 |
 | r5 | `lightjet-r5` | 할 일 | Groovy, Properties |
@@ -298,6 +298,9 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 
 앞 단계에서 겪은 문제입니다. 같은 실수를 하지 않도록 단계를 시작하기 전에 읽으세요. 새로 겪은 문제는 여기에 추가합니다.
 
+- **제외 플러그인의 class version 규칙 (r2).** 첫 설치 빌드는 `verify_class_file_versions`에서 `Rule(path=plugins/java-coverage/lib/java-coverage-rt.jar, version=52)`가 파일과 맞지 않아 실패했습니다. 사용자 결정에 따라 `IdeaCommunityProperties.kt`의 `CE_CLASS_VERSIONS`에서 제외한 플러그인 폴더의 규칙을 빼도록 수정했습니다. JUnit, Gradle, Maven, Groovy의 이후 제거에도 적용됩니다. 재빌드는 성공했습니다.
+- **종료 요청 -128 뒤 프로세스 확인 (r2).** `osascript` 종료 요청이 `사용자가 취소함. (-128)`을 반환해도 앱은 종료 중일 수 있습니다. 이전 실행은 14:45:56에 `IDE SHUTDOWN`을 기록했습니다. 종료 요청 뒤 `pgrep -f /Applications/LightJet.app/Contents/MacOS/idea`를 5초 간격으로 최대 60초 확인하고, 남아 있을 때만 해당 LightJet 프로세스를 종료한 뒤 다시 확인합니다. 측정 전 프로세스가 없는지 확인하며, -128만으로 실패로 판단하지 않습니다.
+
 - **idea.log가 실행 도중 넘어감 (r1).** `idea.log`는 약 10MB가 되면 `idea.1.log`로 바뀌고 새 파일이 생깁니다. r1의 첫 측정은 3회째 실행에서 "no startup notification within 180s"로 멈췄습니다. 앱은 정상으로 떠 있었고(시작 시간 6.036초), 스크립트가 옛 줄 번호로 새 파일을 읽은 탓이었습니다. 지금은 `lightjet-measure.sh`가 이 경우를 처리합니다. 로그를 직접 볼 때도 `idea.1.log`를 함께 확인하고, 측정이 멈추면 앱이 정말 뜨지 않았는지부터 확인하세요. 멈춘 측정은 결과 폴더 이름을 바꿔 두고 처음부터 다시 실행합니다(6회 모두).
 - **빌드 로그의 제외 모듈 이름은 문제가 아님 (r1).** 설치 파일 빌드 로그에 `intellij.vcs.git.performanceTesting`, `intellij.properties.copyright`처럼 제외한 플러그인 이름이 들어간 jar가 나옵니다. 남는 플러그인의 선택적 모듈이라 함께 패키지되고, 실행할 때 상대 플러그인이 없으면 로드되지 않습니다. 실행 로그에 ERROR나 로딩 문제가 없으면 넘어가도 됩니다.
 - **설치 파일 빌드는 캐시 덕분에 짧음 (r1).** r1에서는 약 3분 30초가 걸렸습니다. 많이 걸리면 캐시가 깨진 것이니 기록해 두세요. 대신 DMG 수정 시각이 빌드 시작 뒤인지는 매번 확인합니다.
@@ -321,6 +324,19 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 측정 중앙값: 시작 <초>, footprint <MB>, idle CPU <%> (앞 단계 대비 <차이>)
 - 메모: <예상 밖의 일, 다음 단계에 넘길 것>
 ```
+
+### r2 (2026-11-28, 커밋 8f37be7c3e68)
+
+- 제거: `intellij.java.byteCodeViewer`, `intellij.java.decompiler`, `intellij.java.i18n`, `intellij.java.coverage`, `intellij.eclipse`, `intellij.javaFX.community`
+- 의존성 검사: OK. `./bazel.cmd build //build:build` 성공(앞선 작업 결과).
+- 빌드: 재실행 성공(exit 0). 14:40:06 KST 시작, 14:43 DMG 생성. DMG 800,660,164 bytes (r1 804,593,858 bytes), `~/LightJet-builds/lightjet-r2.dmg`에 보관. 로그 `~/LightJet-builds/r2-installer.log`.
+- 패키지 내용: 이번 단계의 6개 폴더만 제거됨. 앱 2363 → 2350 MiB, lib 791 MiB 유지, plugins 1396 → 1383 MiB(앞선 작업 결과).
+- 로그: ERROR 0 (r1 0), 로딩 문제 없음. 번들 플러그인 54 → 48, Marketplace 3개 로드됨. 측정 6회도 각각 ERROR 0, 플러그인 로딩 문제 검색 결과 없음.
+- 기능 확인:
+  - 통과(로그): yometeku 프로젝트 열기와 시작 시간 기록. Java 및 유지 플러그인 로드 확인. 실제 UI 동작을 검증한 결과는 아닙니다.
+  - 건너뜀: 프로젝트 뷰·탭·키맵, Java/Markdown/JSON/YAML/Shell/HTML 편집과 색상, Find in Files/Search Everywhere, Java 심볼 이동/Find Usages, 소스 없는 라이브러리의 스텁 표시, Git 로그/비교/커밋/브랜치, Terminal 시작 위치, Markdown/Mermaid/PlantUML 미리보기, 테마·아이콘 적용, GitHub 메뉴, 시작 알림의 화면 표시. 이번 작업은 앱 클릭·입력·메뉴·대화상자 조작을 금지하므로 확인하지 않았습니다. 사용자 확인이 필요합니다.
+- 측정 중앙값(2–6회): 시작 5.038초, JVM→프로젝트 1.507초, footprint 1591MB, RSS 1863MB, heap 458/868MB, idle CPU 4.13%. r1 대비 -0.772초, -0.382초, +157MB, +96MB, -6/+100MB, +0.03%p. [측정 기록](lightjet-measurements.md) 참고.
+- 메모: 기존 실패 측정 폴더는 이름을 바꿔 보존하고 6회 모두 새로 실행했습니다. 메모리는 증가했고 실행 간 편차가 있으며 원인은 확인하지 않았습니다. C 실패 항목 없음, 조작이 필요한 항목은 건너뜀.
 
 ### r1 (2026-11-28, 커밋 9cbe69121890)
 
