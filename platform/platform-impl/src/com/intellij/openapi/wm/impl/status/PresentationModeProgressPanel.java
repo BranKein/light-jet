@@ -124,13 +124,15 @@ public final class PresentationModeProgressPanel {
     if (!StringUtil.equals(additionalTextLabel.getText(), progress.getText2())) {
       additionalTextLabel.setText(StringUtil.defaultIfEmpty(progress.getText2(), " "));
     }
-    if ((progress.isIndeterminate() || progress.getFraction() == 0.0) != myProgressBar.isIndeterminate()) {
-      myProgressBar.setIndeterminate(progress.isIndeterminate() || progress.getFraction() == 0.0);
+    // LightJet: mirror the inline bar's animation state in presentation mode.
+    boolean indeterminate = progress.getProgress().isIndeterminate();
+    if (indeterminate != myProgressBar.isIndeterminate()) {
+      myProgressBar.setIndeterminate(indeterminate);
       myProgressBar.revalidate();
     }
 
     if (!myProgressBar.isIndeterminate()) {
-      myProgressBar.setValue((int)(progress.getFraction() * 99) + 1);
+      myProgressBar.setValue(progress.getProgress().getValue());
     }
 
     myEastButtons.forEach(b -> b.updateAction.run());

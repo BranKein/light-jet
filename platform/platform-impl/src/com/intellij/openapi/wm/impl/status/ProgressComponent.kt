@@ -8,6 +8,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.impl.InternalUICustomization
 import com.intellij.openapi.progress.ProgressModel
 import com.intellij.openapi.progress.TaskInfo
+import com.intellij.openapi.progress.impl.ProgressSuspender // LightJet: use the existing task pause state
 import com.intellij.openapi.ui.popup.IconButton
 import com.intellij.openapi.util.NlsContexts
 import com.intellij.openapi.util.text.StringUtil
@@ -267,7 +268,9 @@ open class ProgressComponent(val isCompact: Boolean, val info: TaskInfo, progres
     }
 
   protected val isPaintingIndeterminate: Boolean
-    get() = indicatorModel.isIndeterminate() || fraction == 0.0
+    // LightJet: keep the paused task visible without running Swing's animation timer.
+    get() = (indicatorModel.isIndeterminate() || fraction == 0.0) &&
+            ProgressSuspender.getSuspender(indicatorModel.getProgressIndicator())?.isSuspended != true
 
   protected val isStopping: Boolean
     get() = indicatorModel.isStopping(info)
