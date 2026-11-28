@@ -70,11 +70,11 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [ ] **Groovy live templates** (`intellij.groovy.live.templates`). 짧은 키워드를 Groovy 코드 조각으로 펼쳐 줍니다. **제거**
 - [ ] **JUnit** (`intellij.junit`). JUnit 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거**
 - [ ] **TestNG** (`intellij.testng`). TestNG 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거**
-- [ ] **Java internationalization** (`intellij.java.i18n`). Java 코드의 문자열을 번역용 리소스 번들로 추출하는 작업을 돕습니다. **제거**
-- [ ] **Bytecode Viewer** (`intellij.java.byteCodeViewer`). 컴파일된 클래스의 JVM 바이트코드를 보여 줍니다. **제거**
-- [ ] **Java Coverage** (`intellij.java.coverage`). 테스트나 커버리지 실행 중 어떤 Java 코드가 실행됐는지 보여 줍니다. **제거**
-- [ ] **Java Decompiler** (`intellij.java.decompiler`). 컴파일된 클래스 파일을 읽을 수 있는 Java 코드로 보여 줍니다. **제거**
-- [ ] **Eclipse integration** (`intellij.eclipse`). Eclipse 프로젝트 설정을 가져옵니다. **제거**
+- [ ] **Java internationalization** (`intellij.java.i18n`). Java 코드의 문자열을 번역용 리소스 번들로 추출하는 작업을 돕습니다. **제거** (r2에서 제거)
+- [ ] **Bytecode Viewer** (`intellij.java.byteCodeViewer`). 컴파일된 클래스의 JVM 바이트코드를 보여 줍니다. **제거** (r2에서 제거)
+- [ ] **Java Coverage** (`intellij.java.coverage`). 테스트나 커버리지 실행 중 어떤 Java 코드가 실행됐는지 보여 줍니다. **제거** (r2에서 제거)
+- [ ] **Java Decompiler** (`intellij.java.decompiler`). 컴파일된 클래스 파일을 읽을 수 있는 Java 코드로 보여 줍니다. **제거** (r2에서 제거)
+- [ ] **Eclipse integration** (`intellij.eclipse`). Eclipse 프로젝트 설정을 가져옵니다. **제거** (r2에서 제거)
 - [x] **Shell Script** (`intellij.sh.plugin`). 셸 스크립트 편집을 지원합니다. IDE에서 셸을 여는 기능은 Terminal이 담당합니다.
 - [x] **Markdown** (`intellij.markdown`). Markdown 편집과 렌더링된 미리보기를 제공합니다.
 - [x] **Mermaid** (`intellij.mermaid`). 지원되는 미리보기에서 Mermaid 다이어그램을 그립니다.
@@ -94,4 +94,4 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 
 목록을 정의하는 소스 파일입니다. [IdeaCommunityProperties.kt](../build/src/org/jetbrains/intellij/build/IdeaCommunityProperties.kt)
 
-- [ ] **JavaFX** (`intellij.javaFX.community`). JavaFX 프로젝트와 FXML 편집을 지원합니다. **제거**
+- [ ] **JavaFX** (`intellij.javaFX.community`). JavaFX 프로젝트와 FXML 편집을 지원합니다. **제거** (r2에서 제거)
