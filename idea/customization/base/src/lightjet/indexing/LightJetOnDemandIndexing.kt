@@ -9,10 +9,12 @@ import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.progress.impl.ProgressSuspender
 import com.intellij.openapi.project.DumbModeBlockedListener
 import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.project.InitialVfsRefreshService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.UnindexedFilesScannerExecutor
 import com.intellij.openapi.project.UnindexedFilesScannerExecutor.Companion.LIGHTJET_INDEXING_START_GATE
 import com.intellij.openapi.startup.InitProjectActivity
+import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.wm.WindowManager
 import com.intellij.openapi.wm.ex.StatusBarEx
@@ -37,6 +39,18 @@ internal class LightJetIndexingPreInit : InitProjectActivity {
     DumbService.getInstance(project)
     val scanner = UnindexedFilesScannerExecutor.getInstance(project)
     project.service<LightJetOnDemandIndexing>().pause(scanner)
+  }
+}
+
+/**
+ * The scanner normally starts the initial VFS refresh after it finishes. While scanning is held, start it here instead:
+ * Git waits for it before it lists unversioned files.
+ */
+internal class LightJetInitialVfsRefreshActivity : ProjectActivity {
+  override suspend fun execute(project: Project) {
+    if (project.service<LightJetOnDemandIndexing>().isHoldingPause) {
+      project.service<InitialVfsRefreshService>().scheduleInitialVfsRefresh()
+    }
   }
 }
 

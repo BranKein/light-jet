@@ -21,6 +21,7 @@
 
     <!-- LightJet: on-demand indexing -->
     <projectPreInit implementation="com.intellij.idea.customization.base.lightjet.indexing.LightJetIndexingPreInit" order="first"/>
+    <postStartupActivity implementation="com.intellij.idea.customization.base.lightjet.indexing.LightJetInitialVfsRefreshActivity"/>
     <registryKey key="lightjet.indexing.on.demand" defaultValue="true"
                  description="LightJet: keep scanning and indexing paused after a project opens until a feature needs indexes"
                  restartRequired="true"/>
