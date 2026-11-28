@@ -23,9 +23,7 @@ object JavaPluginLayout {
       // gpl-cpe license - do not use uber jar
       spec.withProjectLibrary("jb-jdi")
 
-      spec.withModuleLibrary("debugger-memory-agent", "intellij.java.debugger.memory.agent", "")
-      // explicitly pack and sa-jdwp as a separate JARs
-      spec.withModuleLibrary("sa-jdwp", "intellij.java.debugger.impl", "sa-jdwp.jar")
+      // LightJet: the memory agent and sa-jdwp libraries belong to the removed Java debugger modules.
 
       spec.withResourceArchive("../jdkAnnotations", "lib/resources/jdkAnnotations.jar")
 

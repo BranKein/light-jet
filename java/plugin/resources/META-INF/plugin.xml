@@ -56,10 +56,7 @@
     <module name="intellij.uiDesigner" required-if-available="intellij.platform.backend"/>
     <module name="intellij.java.manifest" required-if-available="intellij.platform.backend"/>
     <module name="intellij.java.ui" required-if-available="intellij.platform.backend"/>
-    <module name="intellij.java.execution.impl"/>
-    <module name="intellij.java.debugger.impl"/>
-    <module name="intellij.java.debugger.memory.agent" required-if-available="intellij.platform.backend"/>
-    <module name="intellij.java.remoteServers.impl" loading="optional"/>
+    <!-- LightJet: no Java run/debug implementation (execution.impl, debugger.impl, memory agent, remote servers, terminal JDK, features trainer). -->
     <module name="intellij.java.uast.ide" required-if-available="intellij.platform.backend"/>
 
     <module name="intellij.platform.jps.build" required-if-available="intellij.platform.backend"/>
@@ -80,18 +77,12 @@
     <module name="intellij.java.debugger.impl.shared" loading="embedded"/>
     <module name="intellij.java.execution.impl.shared" loading="embedded"/>
     <module name="intellij.java.structuralSearch"/>
-    <module name="intellij.java.featuresTrainer"/>
     <module name="intellij.java.performancePlugin" loading="optional"/>
     <module name="intellij.java.unscramble"/>
     <module name="intellij.java.vcs"/>
     <module name="intellij.java.terminal.shared" loading="optional"/>
-    <module name="intellij.java.terminal.backend" loading="optional"/>
     <module name="intellij.java.terminal.frontend" loading="optional"/>
     <module name="intellij.jvm.analysis.impl"/>
-    <module name="intellij.java.debugger.impl.frontend"/>
-    <module name="intellij.java.debugger.impl.backend"/>
-    <module name="intellij.java.execution.impl.frontend"/>
-    <module name="intellij.java.execution.impl.backend"/>
     <module name="intellij.java.ultimate.icons" loading="optional"/>
     <module name="intellij.java.langInjection"/>
     <module name="intellij.java.langInjection.jps"/>
