@@ -52,7 +52,8 @@ internal class LightJetAtomIconPathPatcher : IconPathPatcher() {
         val rules = document.getElementsByTagName(tag)
         for (index in 0 until rules.length) {
           val element = rules.item(index) as Element
-          if (element.getAttribute("name") != "Arrows") {
+          // Arrows and Checkboxes are opt-in settings in the Atom plugin, off by default; keep the platform icons.
+          if (element.getAttribute("name") !in OPT_IN_PATCHERS) {
             add(Rule(element.getAttribute("remove"), element.getAttribute("append")))
           }
         }
@@ -65,6 +66,7 @@ internal class LightJetAtomIconPathPatcher : IconPathPatcher() {
   private companion object {
     private const val RESOURCE_ROOT = "lightjet/atom/ui"
     private const val NO_REPLACEMENT = ""
+    private val OPT_IN_PATCHERS = setOf("Arrows", "Checkboxes")
     private val REPEATED_SLASHES = Regex("/{2,}")
   }
 }
