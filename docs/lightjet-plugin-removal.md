@@ -349,7 +349,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - B: ERROR 0 (r6 0), 로딩 문제 없음, 번들 33개 (r6 34), Marketplace 3개 로드. 빌드 날짜 07:59:00 GMT. 시작 시간 로그 8.556s (측정값 아님). `~/LightJet-builds/lightjet-r7-idea.log`.
 - C: 실행 로그에 serviceView, structuralSearch, todo 관련 예외 없음. 테스트 파일 추가 없음.
 - 두 번째 전체 스캔은 남음: `2026-11-28 17:03:00,758` UnindexedFilesScanner `Started scanning for indexing of [yometeku]. Reason: File type change: added - null, removed - null`.
-- 건너뜀: UI 확인은 `docs/lightjet-checklists/r7.md`로 넘김(측정 뒤 작성).
+- 사용자 확인: `docs/lightjet-checklists/r7.md`(r5–r7 통합) 모든 항목 통과 (2026-11-28).
 - D: r0(태그에서 다시 빌드)과 함께 측정. 중앙값 r0 → r7: 시작 5.664 → 5.811 s (+2.6%, 편차 안), footprint 1,850 → 1,271 MB (-31.3%), idle CPU 4.58 → 4.10% (-10.5%). `docs/lightjet-measurements.md` 참고.
 - 메모: r7의 마지막 단계(설치 이후)는 Codex가 설치 빌드 후 멈춰 Claude가 이어서 했습니다.
 
