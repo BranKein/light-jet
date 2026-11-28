@@ -1,0 +1,5 @@
+Atom Material Icons 210.0.2
+Source archive date (UTC): 1980-01-31
+SHA-256 a-file-icon-idea-210.0.2.jar: e5e9950279a379260eb118c38d6c08bf1db4d71d02e9d37bef6bd85c47d397b9
+SHA-256 common.jar: d811525f4321349f369970597f5f736371fc1dbad08647991b91cf473db50077
+Command: python3 idea/customization/base/tools/import_atom_icons.py

@@ -1,0 +1,567 @@
+name	kind	pattern	priority	icon
+GitHub Actions	regex	(main|workflow|ci|release|build|config)\.ya?ml$	1001	files/githubActions.svg
+README Dark	regex	^(README|readme)(\.(md|txt))?$	1001	files/readme.svg
+Architecture	regex	(architecture|ARCHITECTURE)(\.(md|rst|txt))?$	1000	files/architecture.svg
+Github CODE	regex	^CODE_OF_CONDUCT\.(md|txt)$	1000	files/githubCode.svg
+Github CONTRIBUTING	regex	^CONTRIBUTING\.(md|txt)$	1000	files/githubContributing.svg
+Github COMMIT	regex	^COMMIT_MESSAGE_CONVENTION\.(md|txt)$	1000	files/githubCommit.svg
+README	regex	^(README|readme)(\.(md|txt))?$	1000	files/readme.svg
+INSTALL	regex	^(INSTALL(ATION)?|install(ation)?)(\.(md|txt|ya?ml|rst))?$	1000	files/install.svg
+FUNDING	regex	^(FUNDING|funding)(\.(md|txt|ya?ml))?$	1000	files/funding.svg
+Stalebot	regex	^stale\.ya?ml$	1000	files/stalebot.svg
+Plugin	regex	^plugin.xml$	1000	files/plugin.svg
+Plugin Files	regex	.*META-INF/.*\.xml$	1000	files/pluginfiles.svg
+Bundle properties	regex	.*[bB]undle\.properties$	1000	files/i18nProperties.svg
+Robots	regex	robots(\.txt)?$	1000	files/robots.svg
+Test JS Dark	regex	.*\.?(test|spec)\.([cm]?js|es6)$	101	files/testjs.svg
+Agents Dark	regex	^(AGENTS|agents).md$	101	files/agents.svg
+Bun Dark	regex	^(\.bunfig\.toml|bun-version)$	101	files/bun.svg
+Copilot Dark	regex	^copilot-instructions\.md$	101	files/copilot.svg
+Cypress Dark	regex	^cypress.*\.json$	101	files/cypress.svg
+Deno Dark	regex	^(mod|import_map)\.(ts|json)$	101	files/deno.svg
+Diff Dark	regex	.*\.diffs?$	101	files/diff.svg
+Nest Constants Dark	regex	.*\.constants?\.[cm]?[tj]s$	101	files/nestconstants.svg
+Nx Dark	regex	^(nx|workspace|project)\.json$	101	files/nx.svg
+Symfony Dark	regex	^symfony\.lock$	101	files/symfony.svg
+VSCode Extension Dark	regex	.*\.vsix(manifest)?$	101	files/vsix.svg
+Test Dart	regex	.*\.?(test|spec)\.dart$	100	files/testdart.svg
+Test Go	regex	.*([._])(test|spec)\.go$	100	files/testgo.svg
+Test JS	regex	.*\.?(test|spec)\.([cm]?js|es6)$	100	files/testjs.svg
+Test Kotlin	regex	([tT])est\.kt$	100	files/testkt.svg
+Test React	regex	.*\.?(test|spec)\.(jsx|tsx)$	100	files/testreact.svg
+Test Python	regex	.*\.(test|spec)\.(py|ipy|python|py[pt3iwzc]|whl|pep)$	100	files/testpy.svg
+Test Ruby	regex	.*([_.])(test|spec)\.(rb|rbs|ruby)$	100	files/testruby.svg
+Test TypeScript	regex	.*\.?(test|spec)\.ts$	100	files/testts.svg
+Test PHP	regex	.*([tT])est\.php$	100	files/testphp.svg
+Agents	regex	^(AGENTS|agents).md$	100	files/agents.svg
+All Contributors	regex	^\.all-?contributorsrc$	100	files/allcontributors.svg
+Android Manifest	regex	^AndroidManifest\.xml$	100	files/androidManifest.svg
+Android Main	regex	^MainActivity\.java$	100	files/android.svg
+Angular-CLI	regex	^\.?angular(-cli)?\.json$	100	files/angularCli.svg
+AngularJS	regex	^angular\.(min\.)?js$	100	files/angularjs.svg
+Angular	regex	.*\.(ng\.html|ng\.js|ng-template)$	100	files/angular.svg
+Angular 2	regex	.*\.(ng\.html|ng\.js|ng-template)$	100	files/angular2.svg
+Angular Container ngRx	regex	.*\.container\.[cm]?[tj]s$	100	files/ngrxjs.svg
+Angular Component	regex	.*\.component\.(dart|[cm]?[tj]s)$	100	files/angularcomponent.svg
+Angular 2 Component	regex	.*\.component\.(dart|[cm]?[tj]s)$	100	files/angular2component.svg
+Angular Controller	regex	.*\.controller\.(dart|[cm]?[tj]s)$	100	files/angularcontroller.svg
+Angular 2 Controller	regex	.*\.controller\.(dart|[cm]?[tj]s)$	100	files/angular2controller.svg
+Angular Directive	regex	.*\.directive\.(dart|[cm]?[tj]s)$	100	files/angulardirective.svg
+Angular 2 Directive	regex	.*\.directive\.(dart|[cm]?[tj]s)$	100	files/angular2directive.svg
+Angular Guard	regex	.*\.guard\.(dart|[cm]?[tj]s)$	100	files/angularguard.svg
+Angular 2 Guard	regex	.*\.guard\.(dart|[cm]?[tj]s)$	100	files/angular2guard.svg
+Angular Interceptor	regex	.*\.interceptor\.(dart|[cm]?[tj]s)$	100	files/angularinterceptor.svg
+Angular 2 Interceptor	regex	.*\.interceptor\.(dart|[cm]?[tj]s)$	100	files/angular2interceptor.svg
+Angular Routing	regex	.*[._-]routing\.(dart|[cm]?[tj]s)$	100	files/angularrouting.svg
+Angular Module	regex	.*\.module\.(dart|[cm]?[tj]s)$	100	files/angularmodule.svg
+Angular 2 Module	regex	.*\.module\.(dart|[cm]?[tj]s)$	100	files/angular2module.svg
+Angular Service	regex	.*\.service\.(dart|[cm]?[tj]s)$	100	files/angularservice.svg
+Angular 2 Service	regex	.*\.service\.(dart|[cm]?[tj]s)$	100	files/angular2service.svg
+Angular Page Ionic	regex	.*\.page\.(dart|[cm]?[tj]s)$	100	files/ionic.svg
+Angular Pipe	regex	.*\.pipe\.(dart|[cm]?[tj]s)$	100	files/angularpipe.svg
+Angular 2 Pipe	regex	.*\.pipe\.(dart|[cm]?[tj]s)$	100	files/angular2pipe.svg
+Angular App Routing	regex	^app-routing\.module\.(dart|[cm]?[tj]s)$	100	files/angularapprouting.svg
+Angular Resolver	regex	.*\.resolver\.(dart|[cm]?[tj]s)$	100	files/angularresolver.svg
+Angular 2 Resolver	regex	.*\.resolver\.(dart|[cm]?[tj]s)$	100	files/angular2resolver.svg
+Angular Tailwind	regex	^.*\.?ng-tailwind\.(dart|[cm]?[tj]s)$	100	files/angulartailwind.svg
+Asciidoc	regex	.*\.(ad|adoc|asciidoc|asc)$	100	files/asciidoc.svg
+Astro	regex	.*\.astro$	100	files/astro.svg
+Astro Config	regex	^astro\.config\.[cm]?(js|ts)$	100	files/astroconfig.svg
+Authors	regex	^(AUTHORS|authors)(\.(md|txt|rst))?$	100	files/authors.svg
+Babel	regex	^\.(babelrc(\.[cm]?[jt]s)?|languagebabel|babel)$	100	files/babel.svg
+Babel Config	regex	^babel(\.[\w\-]+)?\.[cm]?[jt]s(on)?$	100	files/babelconfig.svg
+Bicep	regex	.*\.bicep$	100	files/bicep.svg
+Biome	regex	^biome\.jsonc?$	100	files/biome.svg
+Blade	regex	.*\.blade(\.php)?$	100	files/blade.svg
+Bloc	regex	.*([bB]loc|[eE]vent|[sS]tate)\.dart$	100	files/bloc.svg
+Bun	regex	^(\.bunfig\.toml|bun-version)$	100	files/bun.svg
+Bun Lock	regex	^bun\.lockb?$	100	files/bunlock.svg
+Brewfile	regex	^Brewfile$	100	files/brew.svg
+Browserslist	regex	\.browserslist(rc)?$	100	files/browserslist.svg
+Bundler	regex	^Gemfile$	100	files/bundle.svg
+C	regex	.*\.(c|objc|idc|w|upc|cats|xpm)$	100	files/c.svg
+Cargo	regex	cargo\.(toml|lock)$	100	files/cargo.svg
+Certificate	regex	.*\.(crt|cert|x509|pks)$	100	files/certificate.svg
+Changelog	regex	^(CHANGELOG|changelog|changes|CHANGES)(\.(md|txt|yml|rst))?$	100	files/changelog.svg
+Claude	regex	^claude\.(md|txt|clw|clm)$	100	files/claude.svg
+CMake	regex	.*\.cmake$	100	files/cmake.svg
+CMakelists	regex	^CMakeLists(\.txt)?$	100	files/cmakelists.svg
+CNAME	regex	^CNAME$	100	files/cname.svg
+Codeowners	regex	^(codeowners|CODEOWNERS)$	100	files/codeowners.svg
+Commitizen	regex	^\.?cz(rc|\.(json|toml|ya?ml))$	100	files/commitizen.svg
+Commitlint	regex	.*\.commitlintrc(\.[cm]?[jt]s(on)?|\.ya?ml)?$	100	files/commitlint.svg
+Commitlint Config	regex	^commitlint\.config\.[cm]?[jt]s$	100	files/commitlintConfig.svg
+Composer	regex	^composer\.json$	100	files/composer.svg
+Composer Lock	regex	^composer\.lock$	100	files/composerlock.svg
+Composer Phar	regex	^composer\.phar$	100	files/composerphar.svg
+Conda	regex	^\.condarc$	100	files/conda.svg
+Contributors	regex	\.contributorsrc$	100	files/contributors.svg
+Copilot	regex	^copilot-instructions\.md$	100	files/copilot.svg
+CSV	regex	.*\.(csv|tsv)$	100	files/csv.svg
+Cucumber Features	regex	.*\.feature$	100	files/cucumber.svg
+Cucumber Config	regex	cucumber\.([cm]?js|json|ts|ya?ml)	100	files/cucumberconfig.svg
+Cypress	regex	^cypress.*\.json$	100	files/cypress.svg
+Cypress Files	regex	^.*\.cy\.([cm]?jsx?|tsx?)$	100	files/cypressfiles.svg
+C++	regex	.*\.(cpp|c\+\+|cc|ii|mii|cxx|ipp|tcc|inl)$	100	files/cpp.svg
+C#	regex	.*\.csx?$	100	files/csharp.svg
+C# Project	regex	.*\.csproj$	100	files/csproj.svg
+C++ Project	regex	.*\.vcxproj(\.filters)?$	100	files/vcxproj.svg
+D3	regex	^d3(\.v\d+)?[^.]*\.[cm]?[jt]s	100	files/d3.svg
+Deno	regex	^(mod|import_map)\.(ts|json)$	100	files/deno.svg
+DenoRC	regex	^(.*\.denorc|deno\.jsonc?)$	100	files/denorc.svg
+DenoIgnore	regex	^\.denoignore$	100	files/denoignore.svg
+Deno Lock	regex	^lock\.json$	100	files/denolock.svg
+Dependabot	regex	^dependabot\.ya?ml$	100	files/dependabot.svg
+Detekt	regex	^detekt(-config)?\.ya?ml$	100	files/detekt.svg
+DevContainer	regex	^\.?devcontainer\.json$	100	files/devcontainer.svg
+Diff	regex	.*\.diffs?$	100	files/diff.svg
+Django Config	regex	(manage|settings|urls|[aw]sgi)\.py$	100	files/djangoconfig.svg
+Django	regex	.*\.(django|djt)$	100	files/django.svg
+Docker	regex	.*[dD]ockerfile.*$	100	files/docker.svg
+Docker Bake	regex	docker-bake\.(.*)?(ya?ml|hcl|json)$	100	files/dockerbake.svg
+DockerCompose	regex	^(docker-)?compose(.*)\.(yml|yaml)$	100	files/dockercompose.svg
+Docker Ignore	regex	\.[dD]ockerignore$	100	files/dockerignore.svg
+Docusaurus	regex	^docusaurus\.config\.[cm]?(js|ts)$	100	files/docusaurus.svg
+Dylib	regex	.*\.(dylib|bundle|pkg)$	100	files/dylib.svg
+EditorConfig	regex	^\.(editorconfig(-checker\.json)?|ecrc)$	100	files/editorconfig.svg
+EJS	regex	.*\.ejs$	100	files/ejs.svg
+Elixir	regex	.*\.(ex|eex|exs|elixir|leex|heex)$	100	files/ex.svg
+ESLint	regex	.*\.eslintrc(\.[cm]?js(on)?|\.y(a)?ml|ts)?$	100	files/eslint.svg
+ESLint Config	regex	eslint\.config\.[cm]?(js|ts)$	100	files/eslintconfig.svg
+ESLint Cache	regex	^\.eslintcache$	100	files/eslintcache.svg
+ESLint Ignore	regex	^\.eslintignore$	100	files/eslintignore.svg
+ERB	regex	.*\.(erb|ru)(\.deface)?$	100	files/erb.svg
+Erlang	regex	.*\.(erc|erlang|escript|beam|[ehxy]rl)$	100	files/erlang.svg
+Expo	regex	^app\.config?\.([cm]?js|ts|json)$	100	files/expo.svg
+Flask	regex	^flask(app)?\.py$	100	files/flask.svg
+Flutter	regex	^\.(flutter-plugins|packages)$	100	files/flutter.svg
+Flutter Lock	regex	^pubspec\.(lock|yaml)$	100	files/flutterlock.svg
+FreeMarker	regex	.*\.(ftl|freemarker)$	100	files/freemarker.svg
+FSharp	regex	.*\.(fs|fsi|fsx|fsproj)$	100	files/fsharp.svg
+Gemfile	regex	^[Gg]emfile\.lock$	100	files/gemfile.svg
+GhostScript	regex	.*\.ghostscript$	100	files/ghostscript.svg
+GitLab CI	regex	^\.gitlab-ci\.yml$	100	files/gitlab.svg
+GitIgnore	regex	^\.(gitignore|keep|lfsconfig)	100	files/gitignore.svg
+Go Config	regex	^go\.(mod|sub|sum|work)$	100	files/goconfig.svg
+Go Template	regex	^.*\.(gohtml|tmpl)$	100	files/goTemplate.svg
+Godot	regex	.*\.(gd|godot|tres|tscn)$	100	files/godot.svg
+Gradle	regex	.*\.gradle$	100	files/gradle.svg
+Gradle KTS	regex	.*\.gradle\.kts$	100	files/gradlekts.svg
+Gradlew	regex	^gradlew(\.bat)?$	100	files/gradlew.svg
+GraphQL	regex	.*\.(gql|graphqls?|gqlconfig)$	100	files/graphql.svg
+GraphQL Config	regex	^\.?graphql(\.?config|rc).*$	100	files/graphqlconfig.svg
+GraphQL Codegen	regex	^codegen\.(json|ya?ml)$	100	files/gql-codegen.svg
+Groovy	regex	.*\.(gy|gdsl|groovy|grt|gtpl|gvy)$	100	files/groovy.svg
+Groovyfile	regex	[Gg]roovyfile$	100	files/groovyFile.svg
+Grunt	regex	[gG]runtfile.*	100	files/gruntfile.svg
+Gulp	regex	[gG]ulpfile.*	100	files/gulpfile.svg
+H	regex	.*\.(objh|h|hp|hpp|hxx)$	100	files/hh.svg
+Hack	regex	.*\.(hhconfig|hh|hhi|hack)$	100	files/hack.svg
+HAML	regex	.*\.haml(c|.deface)?$	100	files/haml.svg
+Hashicorp	regex	.*\.(hcl|workflow)$	100	files/hcl.svg
+Helm	regex	.*\.helm$	100	files/helm.svg
+Helmignore	regex	^\.helmignore$	100	files/helmignore.svg
+Helm Charts	regex	^(Chart|values|helmfile)\.ya?ml$	100	files/helmcharts.svg
+Heroku	regex	^([Pp]rocfile(\.windows)?|.buildpacks)$	100	files/heroku.svg
+Heroku Slugignore	regex	^\.slugignore$	100	files/herokuignore.svg
+HTAccess	regex	.*\.(htaccess|htpasswd)$	100	files/htaccess.svg
+HTTP	regex	.*\.(http|rest)$	100	files/http.svg
+Hugo	regex	config\.toml$	100	files/hugo.svg
+Hunspell	regex	.*\.(aff|dic)$	100	files/hunspell.svg
+Husky	regex	.*\.huskyrc(\.[cm]?[jt]s|\.json|\.ya?ml)?$	100	files/husky.svg
+i18n	regex	.*\.(pot|po|strings)$	100	files/i18n.svg
+IDEA	regex	.*\.(iml|icls)$	100	files/idea.svg
+IDEA Colors	regex	.*colors/.*\.xml$	100	files/ideacolors.svg
+Index Html	regex	^index\.html$	100	files/indexhtml.svg
+Index	regex	^_?index\.(jsx?|coffee|tsx?|es6|dart|s[ac]ss|css|vue|svelte)$	100	files/index.svg
+InitPy	regex	^__init__\.py$	100	files/indexpy.svg
+Istanbul	regex	.*\.nycrc(\.json|\.ya?ml)?$	100	files/istanbul.svg
+Istanbul Conf	regex	nyc\.config\.[cm]?[jt]s$	100	files/istanbulconf.svg
+Jade/Pug	regex	.*\.(jade|pug)$	100	files/pug.svg
+Jekyll Config	regex	^_config\.yml$	100	files/jekyllconfig.svg
+Jekyll	regex	.*\.jekyll$	100	files/jekyll.svg
+Jenkins	regex	^(([jJ])enkinsfile.*|.*\.(jenkins|jenkinsfile))$	100	files/jenkins.svg
+Jest	regex	^jest(\.(config|setup|teardown|babel))?\.(js(on|x)?|[cm]?js|tsx?)$	100	files/jest.svg
+Jestrc	regex	^\.jestrc.*	100	files/jestrc.svg
+JetBrains theme	regex	.*\.theme(\.json)?$	100	files/theme.svg
+JFormDesigner	regex	.*\.(jfd|form)$	100	files/jfd.svg
+Jinja	regex	.*\.(jinja2?|j2|jnj2?)$	100	files/jinja.svg
+JS Map	regex	.*\.[cm]?js\.map$	100	files/jsmap.svg
+JS Config	regex	\.?jsconfig.*\.([cm]?[jt]s|json)$	100	files/jsconfig.svg
+JSON5	regex	.*\.json5$	100	files/json5.svg
+JSON LD	regex	.*\.(json-?ld|ldjson|jsonl)$	100	files/jsonld.svg
+JSON Schema	regex	.*\.(schema|definitions?)\.json$	100	files/jsonschema.svg
+JSP	regex	.*\.(jspf?|jsf|jspx|jhtm[l]?)$	100	files/jsp.svg
+Julia	regex	.*\.(julia|jl)$	100	files/julia.svg
+Jupyter Notebook	regex	.*\.ipynb$	100	files/jupyter.svg
+Jupyter Notebooks	regex	^Notebook$	100	files/jupyternotebook.svg
+Key	regex	.*\.(key|pem|gpg|der|ssh|passwd|kdbx|enc)	100	files/key.svg
+Kubernetes	regex	^\.?(kubernetes|k8s).*\.ya?ml$	100	files/kubernetes.svg
+Kubernetes Deployments	regex	^(deployment|configmap|service)\.ya?ml$	100	files/kubernetesdepl.svg
+Lerna	regex	^lerna\.json$	100	files/lerna.svg
+LICENSE	regex	.*(licen[cs]e|LICEN[CS]E)(\.(txt|md))?$	100	files/license.svg
+Liquid	regex	.*\.liquid$	100	files/liquid.svg
+Liquibase	regex	.*\.changelog\.(xml|ya?ml|json|sql)$	100	files/liquibase.svg
+Liquibase Properties	regex	liquibase\.properties$	100	files/liquibase_props.svg
+Log	regex	.*\.log(\.[0-9]+)?$	100	files/log.svg
+Luau	regex	.*\.luau$	100	files/luau.svg
+MarkdownLint	regex	^\.(markdownlint(rc)?|mdlrc)(\.([cm]?js|ts|ya?ml|jsonc?))?$	100	files/markdownlint.svg
+MarkdownLint Ignore	regex	^\.(markdownlintignore|mdlignore)$	100	files/markdownlintignore.svg
+Maven	regex	^(\.flattened-)?pom\.xml$	100	files/maven.svg
+MDX	regex	.*\.mdx$	100	files/mdx.svg
+Mermaid	regex	.*\.(mmd|mermaid)$	100	files/mermaid.svg
+Metadata	regex	.*\.meta(data)?$	100	files/metadata.svg
+Mise	regex	^\.?mise(\.local)?\.toml$	100	files/mise.svg
+Modula 2	regex	.*\.(mod|def)$	100	files/modula2.svg
+Mustache	regex	.*\.(mustache|handlebars|hbs|hamlbars|stache|emblem)$	100	files/mustache.svg
+Nest	regex	\.?nest-cli\.json	100	files/nest.svg
+Nest Adapter	regex	.*\.adapter\.[cm]?[tj]s$	100	files/nestadapter.svg
+Nest Args	regex	.*\.(args|arguments)\.[cm]?[tj]s$	100	files/nestargs.svg
+Nest Commands	regex	.*\.commands?\.[cm]?[tj]s$	100	files/nestcommands.svg
+Nest Controller	regex	.*\.controller\.[cm]?[tj]s$	100	files/nestcontroller.svg
+Nest Constants	regex	.*\.constants?\.[cm]?[tj]s$	100	files/nestconstants.svg
+Nest Cron	regex	.*\.(cron|tasks?)\.[cm]?[tj]s$	100	files/nestcron.svg
+Nest Decorator	regex	.*\.decorator\.[cm]?[tj]s$	100	files/nestdecorator.svg
+Nest DTO	regex	.*\.dto\.[cm]?[tj]s$	100	files/nestdto.svg
+Nest E2E	regex	.*\.e2e(-spec)?\.[cm]?[tj]s$	100	files/neste2e.svg
+Nest Entity	regex	.*\.entity\.[cm]?[tj]s$	100	files/nestentity.svg
+Nest Filter	regex	.*\.filter\.[cm]?[tj]s$	100	files/nestfilter.svg
+Nest Fixture	regex	.*\.(fixture|testdata)\.[cm]?[cm]?[tj]s$	100	files/nestfixture.svg
+Nest Gateway	regex	.*\.gateway\.[cm]?[tj]s$	100	files/nestgateway.svg
+Nest GraphQL	regex	.*\.(gql|graphql)\.[cm]?[tj]s$	100	files/nestgql.svg
+Nest Guard	regex	.*\.guard\.[cm]?[tj]s$	100	files/nestguard.svg
+Nest Handlers	regex	.*\.handlers?\.[cm]?[tj]s$	100	files/nesthandlers.svg
+Nest Health	regex	.*\.health(.*)?\.[cm]?[tj]s$	100	files/nesthealth.svg
+Nest Input	regex	.*\.input\.[cm]?[tj]s$	100	files/nestinput.svg
+Nest Interceptor	regex	.*\.interceptor\.[cm]?[tj]s$	100	files/nestinterceptor.svg
+Nest Listener	regex	.*\.listeners?\.[cm]?[tj]s$	100	files/nestlistener.svg
+Nest DataLoaders	regex	.*\.(data)?loaders\.[cm]?[tj]s$	100	files/nestloader.svg
+Nest Middleware	regex	.*\.middleware\.[cm]?[tj]s$	100	files/nestmiddleware.svg
+Nest Model	regex	.*\.model\.[cm]?[tj]s$	100	files/nestmodel.svg
+Nest Module	regex	.*\.module\.[cm]?[tj]s$	100	files/nestmodule.svg
+Nest Pipe	regex	.*\.pipe\.[cm]?[tj]s$	100	files/nestpipe.svg
+Nest Processor	regex	.*\.processors?\.[cm]?[tj]s$	100	files/nestprocessor.svg
+Nest Provider	regex	.*\.provider\.[cm]?[tj]s$	100	files/nestprovider.svg
+Nest Queues	regex	.*\.queues?\.[cm]?[tj]s$	100	files/nestqueues.svg
+Nest Repository	regex	.*\.repository\.[cm]?[tj]s$	100	files/nestrepository.svg
+Nest Resolver	regex	.*\.resolvers?\.[cm]?[tj]s$	100	files/nestresolver.svg
+Nest Scalar	regex	.*\.scalar\.[cm]?[tj]s$	100	files/nestscalar.svg
+Nest Schema	regex	.*\.schema\.[cm]?[tj]s$	100	files/nestschema.svg
+Nest Service	regex	.*\.service\.[cm]?[tj]s$	100	files/nestservice.svg
+Nest Strategy	regex	.*\.strategy\.[cm]?[tj]s$	100	files/neststrategy.svg
+Nest Subscriber	regex	.*\.subscriber\.[cm]?[tj]s$	100	files/nestsubscriber.svg
+Nest Types	regex	.*\.types?\.[cm]?[tj]s$	100	files/nesttypes.svg
+Nest Utilities	regex	.*\.utils?\.[cm]?[tj]s$	100	files/nestutil.svg
+Netlify	regex	^netlify\.toml$	100	files/netlify.svg
+Netlify headers	regex	^_headers$	100	files/netlify_headers.svg
+Netlify redirects	regex	^_redirects$	100	files/netlify_redirects.svg
+Next JS	regex	^next\.config\.[cm]?[jt]s$	100	files/nextjs.svg
+NextJS 404	regex	^.*\.?(404|not-found)\.[cm]?[tj]sx?$	100	files/next-404.svg
+NextJS Error	regex	^.*\.?error\.[cm]?[tj]sx?$	100	files/next-error.svg
+NextJS Layout	regex	^.*\.?layout\.[cm]?[tj]sx?$	100	files/next-layout.svg
+NextJS Page	regex	^.*\.?page\.[cm]?[tj]sx?$	100	files/next-page.svg
+NextJS Route	regex	^.*\.?route\.[cm]?[tj]sx?$	100	files/next-route.svg
+NgRx Actions	regex	.*\.actions?\.[cm]?[tj]sx?$	100	files/ngrx-actions.svg
+NgRx Effects	regex	.*\.effects?\.[cm]?[tj]sx?$	100	files/ngrx-effects.svg
+NgRx Entities	regex	.*\.entit(y|ies)\.[cm]?[tj]sx?$	100	files/ngrx-entities.svg
+NgRx Reducers	regex	.*\.reducers?\.[cm]?[tj]sx?$	100	files/ngrx-reducers.svg
+NgRx Repositories	regex	.*\.repo(s|sitory|sitories)?\.[cm]?[tj]sx?$	100	files/ngrx-repo.svg
+NgRx State	regex	.*\.states?\.[cm]?[tj]sx?$	100	files/ngrx-state.svg
+NgRx Selectors	regex	.*\.selectors?\.[cm]?[tj]sx?$	100	files/ngrx-selectors.svg
+Nib	regex	.*\.nib$	100	files/nib.svg
+Node	regex	^(server|app|main)\.([cm]?js|ts|es6)$	100	files/nodejs.svg
+Node Version	regex	.*\.(node(-version)?|njs)$	100	files/nodeversion.svg
+Nodemon	regex	^\.?nodemon\.json$	100	files/nodemon.svg
+Nodemon Ignore	regex	^\.nodemonignore$	100	files/nodemonignore.svg
+Note	regex	.*\.(scratch|note)$	100	files/note.svg
+NPM	regex	^package\.json$	100	files/npm.svg
+NPM lock	regex	^package-lock\.json$	100	files/npmlock.svg
+NPM ShrinkWrap	regex	^npm-shrinkwrap\.json$	100	files/npmshrinkwrap.svg
+NPMFiles	regex	^\.npmrc$	100	files/npmfiles.svg
+NPM Ignore	regex	^\.npmignore$	100	files/npmignore.svg
+Nuke	regex	^(.*\.nu|Nukefile)$	100	files/nu.svg
+NumPy	regex	.*\.(numpyw?|numsc|npy|npz)$	100	files/numpy.svg
+Nunjucks	regex	.*\.(njk|nunj(ucks)?)$	100	files/nunjucks.svg
+Nuxt	regex	(nuxt\.config\.[cm]?(js|ts)|\.nuxtrc)	100	files/nuxt.svg
+NVM	regex	.*\.(nvmrc|esmrc)$	100	files/nvm.svg
+Nx	regex	^(nx|workspace|project)\.json$	100	files/nx.svg
+Objective-C	regex	.*\.mm?$	100	files/objc.svg
+OpenAPI	regex	openapi\.(json|ya?ml)$	100	files/openapi.svg
+OpenBSD	regex	^.*\.(open)?bsd$	100	files/openbsd.svg
+OpenGL Fragment Shader	regex	.*\.(frag?|fp|fsh|fshader)$	100	files/shader.svg
+Open Policy Agent	regex	.*\.rego$	100	files/openpolicy.svg
+OXC	regex	^(\.ox(fmt|lint)rc\.jsonc?|ox(fmt|lint)\.config\.[cm]?(js|ts))$	100	files/oxc.svg
+Patch	regex	.*\.(patch|meld)$	100	files/patch.svg
+PDF	regex	.*\.pdf$	100	files/pdf.svg
+Perforce Helix	regex	^.*\.p4(include|info|config)?$	100	files/helix.svg
+Perforce Helix Ignore	regex	^\.p4ignore$	100	files/helixignore.svg
+PHPUnit	regex	phpunit\.xml(\.dist)?$	100	files/phpunit.svg
+PHP Other	regex	.*\.(engine|phar)$	100	files/php2.svg
+PHP CS	regex	.*\.php_cs$	100	files/phpcs.svg
+PHP CS XML	regex	phpcs\.xml(\.dist)?$	100	files/phpcsxml.svg
+PHTML	regex	.*\.phtml$	100	files/phtml.svg
+PList	regex	.*\.plist$	100	files/plist.svg
+Pnpm	regex	^pnpm-(lock|workspace|debug)\.yaml	100	files/pnpm.svg
+Pnpmfile	regex	^pnpmfile\.[cm]?[jt]s	100	files/pnpmfile.svg
+Poetry	regex	^(poetry\.lock|pyproject\.toml)$	100	files/poetry.svg
+PostgreSQL	regex	.*\.(pgsql|psql|plpgsql)$	100	files/pgsql.svg
+PostCSS	regex	.*\.(pcss|postcss)$	100	files/postcss.svg
+PostCSS Config	regex	^(\.postcssrc|postcss\.config)(\.([cm]?js|ts|json|ya?ml))?$	100	files/postcssconfig.svg
+PowerShell	regex	.*\.(powershell|ps1|psd1|psc1|psm1|ps1xml|pssc|cmd)$	100	files/powershell.svg
+Precommit	regex	^\.pre-commit\b.*\.ya?ml$	100	files/precommit.svg
+Prettier	regex	^\.prettierrc(\.js(on)?|\.y(a)?ml)?$	100	files/prettier.svg
+Prettier Config	regex	^prettier\.config\.[cm]?[jt]s$	100	files/prettierconfig.svg
+Prettier Ignore	regex	^\.prettierignore$	100	files/prettierignore.svg
+Prisma Config	regex	prisma\.yml	100	files/prismaconfig.svg
+Prisma	regex	.*\.prisma$	100	files/prisma.svg
+Prompt.MD	regex	\.?prompts?\.md	100	files/prompt.svg
+Properties	regex	.*\.properties$	100	files/source.svg
+Protobuf	regex	.*\.proto(buf3?|devel)?$	100	files/protobuf.svg
+PublishToken	regex	publishToken.*	100	files/publishToken.svg
+PuppeteerRC	regex	^\.puppeteerrc(\.([cm]?js|ts|json|ya?ml))?$	100	files/puppeteerrc.svg
+Puppeteer Config	regex	^puppeteer\.config\.([cm]?js|ts|json|ya?ml)$	100	files/puppeteer.svg
+PyTyped	regex	.*\.(pypi|pytd|pytyped|py\.typed|typed)$	100	files/pytyped.svg
+Python Config	regex	^(python-?config\.json)$	100	files/pythonconfig.svg
+Python Configs	regex	^(MANIFEST\.in|\.coveragerc|\.pylintrc)$	100	files/pythonconfigs.svg
+Python Version	regex	^\.python-?version$	100	files/pythonversion.svg
+R	regex	.*\.([rR]|[rR]d|[rR]sx)$	100	files/r.svg
+R Markdown	regex	.*\.([rR]md|[rR]markdown)$	100	files/rmd.svg
+Rails	regex	^rails$	100	files/rails.svg
+Rails Channel	regex	.*_channel\.rb$	100	files/railschannel.svg
+Rails Concern	regex	.*_concern\.rb$	100	files/railsconcern.svg
+Rails Controller	regex	.*_controller\.rb$	100	files/railscontroller.svg
+Rails Database	regex	database\.ya?ml$	100	files/railsdb.svg
+Rails Factory	regex	.*_factory\.rb$	100	files/railsfactory.svg
+Rails Fixture	regex	.*_fixture\.rb$	100	files/railsfixture.svg
+Rails Helper	regex	.*_helper\.rb$	100	files/railshelper.svg
+Rails Job	regex	.*_job\.rb$	100	files/railsjob.svg
+Rails Mailer	regex	.*_mailer\.rb$	100	files/railsmailer.svg
+Rails Routing	regex	^routes\.rb$	100	files/railsroutes.svg
+Rails Schema	regex	.*_schema\.rb$	100	files/railsschema.svg
+Rails Serializer	regex	.*_serializer\.rb$	100	files/railsserializer.svg
+Rails Service	regex	.*_service\.rb$	100	files/railsservice.svg
+Rails Seed	regex	^seed\.rb$	100	files/railsseed.svg
+Rake	regex	.*\.rake$	100	files/rake.svg
+Rakefile	regex	^Rakefile$	100	files/rakefile.svg
+Razor	regex	.*\.(cshtml|vbhtml)$	100	files/razor.svg
+RDoc	regex	.*\.rdoc$	100	files/rdoc.svg
+Recoil	regex	.*\.?(atoms?|selectors?)\.([cm]?jsx?|tsx?)$	100	files/recoil.svg
+Remix	regex	^remix\.config\.[cm]?(js|ts)$	100	files/remix.svg
+RedisDB	regex	.*\.rdb	100	files/redis.svg
+Redis	regex	^redis-config\.ya?ml	100	files/redis.svg
+Redux Action	regex	.*([aA])ctions?\.([cm]?jsx?|tsx?)$	100	files/redux-action.svg
+Redux Epic	regex	.*([eE])pics?\.([cm]?jsx?|tsx?)$	100	files/redux-epic.svg
+Redux Thunk	regex	.*([tT])hunks?\.([cm]?jsx?|tsx?)$	100	files/redux-thunk.svg
+Redux Saga	regex	.*([sS])agas?\.([cm]?jsx?|tsx?)$	100	files/redux-saga.svg
+Redux Selector	regex	.*([sS])electors?\.([cm]?jsx?|tsx?)$	100	files/redux-selector.svg
+Redux Reducer	regex	.*([rR])educers?\.([cm]?jsx?|tsx?)$	100	files/redux-reducer.svg
+Redux Slice	regex	.*([sS])lices?\.[cm]?(js|ts)$	100	files/redux-slice.svg
+Redux Store	regex	.*([sS])tores?\.([cm]?jsx?|tsx?)$	100	files/redux-store.svg
+Renovate	regex	(?!^renovate$)(\.|^)renovate(rc)?(\.json)?$	100	files/renovate.svg
+Restructured	regex	.*\.rst$	100	files/rst.svg
+Rollup	regex	^rollup.*	100	files/rollup.svg
+Routes	regex	(routing|routes)\.([cm]?jsx?|tsx?)$	100	files/routes.svg
+RSpec	regex	.*_spec\.rb$	100	files/rspec.svg
+RSpec Config	regex	.*\.rspec$	100	files/rspecconfig.svg
+Rubocop	regex	.*\.rubocop.*\.yml$	100	files/rubocop.svg
+RubyGems	regex	.*\.gem(spec)?$	100	files/rubygems.svg
+Ruby RC Files	regex	^\.?(irbrc|gemrc|pryrc)$	100	files/rubyrc.svg
+Ruby Gemset	regex	^\.ruby-gemset$	100	files/gemset.svg
+Ruby Version	regex	^\.ruby-version$	100	files/rubyversion.svg
+RVM	regex	^\.rvmrc$	100	files/rvm.svg
+SBT	regex	.*\.sbt$	100	files/sbt.svg
+Semantic Release	regex	.*\.releaserc(.js(on)?|.y(a)?ml)?$	100	files/semantic-release.svg
+Semantic Release Config	regex	^release\.config\.[cm]?[jt]s$	100	files/semantic-release-config.svg
+Settings	regex	.*\.(settings?|options?|opts?)$	100	files/settings.svg
+Sequelize	regex	^\.sequelizerc(\.[cm]?js|ts|\.json)?$	100	files/sequelize.svg
+Shadcn	regex	^components\.json$	100	files/shadcn.svg
+Shadow CLJS	regex	^shadow-cljs\.edn$	100	files/shadowcljs.svg
+Shellcheck	regex	^\.?shellcheckrc$	100	files/shellcheck.svg
+Shell	regex	.*\.(sh|zsh|fish|bash|tcsh|nush(ell)?|elvish|dash)(rc)?$	100	files/shell.svg
+Shell (2)	regex	.*\.(csh|ksh|mksh|pdksh)(rc)?$	100	files/shell2.svg
+Skaffold	regex	skaffold\.ya?ml	100	files/skaffold.svg
+Slug	regex	^\[.*\].*$	100	files/slug.svg
+Snyk	regex	.*\.snyk$	100	files/snyk.svg
+Sorbet	regex	.*\.rbi$	100	files/sorbet.svg
+Sourcemap	regex	.*\.(map|mapping|enigma|cidmap|tiny(v2)?|match)$	100	files/sourcemap.svg
+SQL	regex	.*\.(sql|pdb|mysql|hql|qml|pkb|xql|xq|xqm|xqy|cql|prc|viw)$	100	files/sql.svg
+SQLite	regex	.*\.sqlite3?$	100	files/sqlite.svg
+Storyboard	regex	.*\.storyboard$	100	files/storyboard.svg
+Storybook	regex	.*\.(story|stories)\.(jsx?|tsx?)$	100	files/storybook.svg
+Stylelint	regex	^(\.stylelintrc(\.([cm]?js|ts|json|ya?ml))?|stylelint\.config\.[cm]?[jt]s(on)?)$	100	files/stylelint.svg
+Stylelint Ignore	regex	\.stylelintignore(\.json)?$	100	files/stylelintignore.svg
+Styled Components	regex	.*\.(sc|styles|styled)\.([cm]?jsx?|tsx?)$	100	files/styledcomponents.svg
+Styled Components Extension	regex	.*\.styled$	100	files/styledcomponentsext.svg
+Svelte	regex	.*\.svelte(-kit)(\.[cm]?[jt]s)?	100	files/svelte.svg
+Svelte Config	regex	svelte\.config\.[cm]?[jt]s(on)?$	100	files/svelte_config.svg
+Swagger	regex	.*\.(swagger|swag)$	100	files/swagger.svg
+Swagger Config	regex	((swagger|api)\.(yml|yaml|json))$	100	files/swagger_config.svg
+SWC	regex	.*\.swc$	100	files/swc.svg
+SWCRC	regex	^\.swcrc$	100	files/swcrc.svg
+Swift	regex	.*\.swift(deps|doc|module|sourceinfo)?$	100	files/swift.svg
+Swift Lock	regex	package\.pins$	100	files/swiftlock.svg
+Symfony	regex	^symfony\.lock$	100	files/symfony.svg
+Tailwind CSS Config	regex	^\.?tailwind.*\.[cm]?[jt]s$	100	files/tailwindcss.svg
+Tauri	regex	^tauri.*\.([cm]?[jt]s|json)$	100	files/tauri.svg
+Taurignore	regex	^\.taurignore$	100	files/taurignore.svg
+TerraForm	regex	.*\.tf(state|vars|plan|ignore|backend)?(\.json)?$	100	files/terraform.svg
+TeX	regex	.*\.(tex|ltx|aux|sty|dtx|lbx|mkiv|mkvi|mkii|pgf|tikz|texi|txi)$	100	files/tex.svg
+TextMate	regex	.*\.tm(cg|Preferences|Properties|Theme|Language|Command|Snippet|Macro)	100	files/textmate.svg
+Tilt	regex	^[Tt]iltfile$	100	files/tilt.svg
+TOML	regex	.*\.toml$	100	files/toml.svg
+TSConfig	regex	\.?tsconfig.*\.[cm]?(js|ts|json)$	100	files/tsconfig.svg
+TSDown	regex	^tsdown\.config.*\.[cm]?(js|ts)$	100	files/tsdown.svg
+TSLint	regex	\.?tslint.*\.([cm]?js|ts|json|ya?ml)$	100	files/tslint.svg
+Travis	regex	.*\.travis\.yml$	100	files/travis.svg
+Turborepo	regex	^turbo\.json$	100	files/turborepo.svg
+Twig	regex	.*\.twig$	100	files/twig.svg
+Typescript Defs	regex	.*\.d\.ts$	100	files/dts.svg
+UML	regex	.*\.(uml|iuml|puml|pu|plantuml|wsd)	100	files/uml.svg
+Unity	regex	.*\.(unity(3d|proj|package)?|u3d|ply|anim|asset|cubemap|meta|prefab)	100	files/unity.svg
+UV	regex	^uv\.lock$	100	files/uv.svg
+VERSION	regex	^(VERSION|version)$	100	files/version.svg
+Vim	regex	.*\.(vim|viml|vimrc|gvimrc)$	100	files/vim.svg
+Visual Studio	regex	.*\.(vssettings|vsconfig|vstemplate|lsproj|modelproj|njsproj|wmaproj|sln[xf]?|suo|rc)$	100	files/vs.svg
+Vitest	regex	^vitest\.(config|workspace).*\.[cm]?(js|ts)$	100	files/vitest.svg
+Vitest Files	regex	.*vitest/.*\.[cm]?(js|ts)$	100	files/vitestfiles.svg
+Vite	regex	^vite\.config\.[cm]?(js|ts)$	100	files/vite.svg
+VSCode Extension	regex	.*\.vsix(manifest)?$	100	files/vsix.svg
+VSCode	regex	.*\.(vscode|code-workspace)$	100	files/vscode.svg
+VSCode Settings	regex	^(launch|extensions|tasks|settings)\.json$	100	files/vscodesettings.svg
+VSCode Settings Files	regex	.*\.vscode/.*\.json$	100	files/vscodesettingsfiles.svg
+VSCode Ignore	regex	\.vscodeignore(\.json)?$	100	files/vscodeignore.svg
+Vue Config	regex	^(vue|vetur|volar)\.config\.[cm]?(js|ts)$	100	files/vueconfig.svg
+Vuepress	regex	^vuepress\.config\.[cm]?(js|ts)$	100	files/vuepress.svg
+Vue RC	regex	^\.vuerc$	100	files/vuerc.svg
+Vuex	regex	.*\.vuex$	100	files/vuex.svg
+Webpack	regex	^webpack\.(common|config|dev|prod)\.([cm]?js|es6|coffee|ts)$	100	files/webpack.svg
+WebP	regex	.*\.webp$	100	files/webp.svg
+Windows	regex	.*\.(bat|exe|ms|msi|reg|msc)$	100	files/windows.svg
+XCode Files	regex	.*\.xc.*$	100	files/appstore.svg
+Yamllint	regex	^\.yamllint(\.ya?ml)?$	100	files/yamllint.svg
+Yarn	regex	(\.yarnrc(\.yml)?|yarn.js(on)?)	100	files/yarn.svg
+Yarn Lock	regex	^yarn\.lock$	100	files/yarnlock.svg
+Zig	regex	.*\.zig$	100	files/zig.svg
+Images (JPG)	regex	.*\.jpe?g$	100	files/jpg.svg
+Images (GIF)	regex	.*\.gifv?$	100	files/gif.svg
+Images (PNG)	regex	.*\.a?png$	100	files/png.svg
+Icons	regex	.*\.(icon?|icns|iconpackage)$	100	files/icon.svg
+Images (BMP)	regex	.*\.[jw]?bmp$	100	files/bmp.svg
+i18n Languages	regex	^[a-zA-Z]{2}(_[a-zA-Z]{2})*\.([cm]?js|ts|json|ya?ml)$	90	files/i18nlang.svg
+GitHub Dark	regex	.*\.github/.*\.ya?ml$	51	files/github.svg
+Test JS Folder Dark	regex	.*/(tests?|specs?)/.*\.([cm]?js|es6)$	51	files/testjsfiles.svg
+GitHub	regex	.*\.github/.*\.ya?ml$	50	files/github.svg
+Test Dart Folder	regex	.*/(tests?|specs?)/.*\.dart$	50	files/testdartfiles.svg
+Test Go Folder	regex	.*/(tests?|specs?)/.*\.go$	50	files/testgofiles.svg
+Test JS Folder	regex	.*/(tests?|specs?)/.*\.([cm]?js|es6)$	50	files/testjsfiles.svg
+Test Kotlin Folder	regex	.*/(tests?|units?|kunit)/.*\.kt$	50	files/testktfiles.svg
+Test React Folder	regex	.*/(tests?|specs?)/.*\.(jsx|tsx)$	50	files/testreactfiles.svg
+Test Python Folder	regex	.*/(tests?|specs?)/.*\.(py|ipy|python|py[pt3iwzc]|whl|pep)$	50	files/testpyfiles.svg
+Test Ruby Folder	regex	.*/(tests?|specs?)/.*\.(rb|rbs|ruby)$	50	files/testrubyfiles.svg
+Test TypeScript Folder	regex	.*/(tests?|specs?)/.*\.ts$	50	files/testtsfiles.svg
+Test PHP Folder	regex	.*/(tests?|specs?|phpunit)/.*\.php$	50	files/testphpfiles.svg
+Docker Files	regex	.*/docker(files?)?/.*\.[dD]ockerfile$	50	files/dockerfiles.svg
+DockerCompose Files	regex	.*/docker(files?)?/.*\.ya?ml$	50	files/dockercomposefiles.svg
+ESLint Rules	regex	.*/eslint/.*\.(ya?ml|json|[cm]?js|ts)?$	50	files/eslintrules.svg
+Expo Files	regex	.*/expo/.*\.([cm]?js|ts|json)$	50	files/expo.svg
+Grunt Files	regex	.*/[gG]runt(files?)?/.*\.([cm]?js|json|ts)	50	files/gruntfiles.svg
+Gulp Files	regex	.*/[gG]ulp(files?)?/.*\.([cm]?js|json|ts)	50	files/gulpfiles.svg
+Husky Files	regex	.*/\.husky/.*\.([cm]?[jt]s|json|ya?ml)$	50	files/huskyfiles.svg
+Husky Hooks Files	regex	.*/hooks/.*\.sh	50	files/huskyhooksfiles.svg
+i18n Languages Files	regex	.*/(langs?|locales?|translations?|i18n)/[^/]*\.([cm]?jsx?|tsx?|json|ya?ml)$	50	files/i18nlangfiles.svg
+Jest Files	regex	.*/jest/.*\.(js(on|x)?|[cm]?js|tsx?)$	50	files/jestfiles.svg
+NgRx Actions Files	regex	.*/actions?/[^/]*\.[cm]?[tj]sx?$	50	files/ngrx-actions-files.svg
+NgRx Effects Files	regex	.*/effects?/[^/]*\.[cm]?[tj]sx?$	50	files/ngrx-effects-files.svg
+NgRx Entities Files	regex	.*/(entity|entities)/[^/]*\.[cm]?[tj]sx?$	50	files/ngrx-entities-files.svg
+NgRx Reducers Files	regex	.*/reducers?/[^/]*\.[cm]?[tj]sx?$	50	files/ngrx-reducers-files.svg
+NgRx Repositories Files	regex	.*/(repos?|repository|repositories)/[^/]*\.[cm]?[tj]sx?$	50	files/ngrx-repo-files.svg
+NgRx State Files	regex	.*/states?/[^/]*\.[cm]?[tj]sx?$	50	files/ngrx-state-files.svg
+NgRx Selectors Files	regex	.*/selectors?/[^/]*\.[cm]?[tj]sx?$	50	files/ngrx-selectors-files.svg
+Rails Channel Files	regex	.*/channels?/.*\.rb$	50	files/railschannelfiles.svg
+Rails Concern Files	regex	.*/concerns?/.*\.rb$	50	files/railsconcernfiles.svg
+Rails Controller Files	regex	.*/controllers?/.*\.rb$	50	files/railscontrollerfiles.svg
+Rails Config Files	regex	.*/config/.*\.rb$	50	files/rails.svg
+Rails Database Files	regex	.*/(migrate|migrations?)/.*\.rb$	50	files/railsdbfiles.svg
+Rails Factory Files	regex	.*/(factory|factories)/.*\.rb$	50	files/railsfactoryfiles.svg
+Rails Fixture Files	regex	.*/fixtures?/.*\.rb$	50	files/railsfixturefiles.svg
+Rails Helper Files	regex	.*/helpers?/.*\.rb$	50	files/railshelperfiles.svg
+Rails Job Files	regex	.*/jobs?/.*\.rb$	50	files/railsjobfiles.svg
+Rails Mailer Files	regex	.*/mailers?/.*\.rb$	50	files/railsmailerfiles.svg
+Rails Routing Files	regex	.*/routes?/[^/]*\.rb$	50	files/railsroutesfiles.svg
+Rails Schema Files	regex	.*/schemas?/.*\.rb$	50	files/railsschemafiles.svg
+Rails Serializer Files	regex	.*/serializers?/.*\.rb$	50	files/railsserializerfiles.svg
+Rails Service Files	regex	.*/services?/.*\.rb$	50	files/railsservicefiles.svg
+Rails Seed Files	regex	.*/seeds?/.*\.rb$	50	files/railsseedfiles.svg
+Recoil Files	regex	.*/(atoms?|selectors?|recoil)/[^/]*\.([cm]?jsx?|tsx?)$	50	files/recoilfiles.svg
+Redux Actions Files	regex	.*/actions?/[^/]*\.[cm]?[tj]sx?$	50	files/redux-action-files.svg
+Redux Epic Files	regex	.*/epics?/[^/]*\.[cm]?[tj]sx?$	50	files/redux-epic-files.svg
+Redux Thunk Files	regex	.*/thunks?/.*\.[cm]?[tj]sx?$	50	files/redux-thunk-files.svg
+Redux Saga Files	regex	.*/sagas?/.*\.[cm]?[tj]sx?$	50	files/redux-saga-files.svg
+Redux Selector Files	regex	.*/selectors?/[^/]*\.[cm]?[tj]sx?$	50	files/redux-selector-files.svg
+Redux Reducer Files	regex	.*/reducers?/[^/]*\.[cm]?[tj]sx?$	50	files/redux-reducer-files.svg
+Redux Slice Files	regex	.*/slices?/[^/]*\.[cm]?[tj]sx?$	50	files/redux-slice-files.svg
+Redux Store Files	regex	.*/stores?/[^/]*\.[cm]?[tj]sx?$	50	files/redux-store-files.svg
+Routes Files	regex	.*/(routing|routes)/[^/]*\.([cm]?jsx?|tsx?)$	50	files/routesfiles.svg
+RSpec Files	regex	rspec/.*\.rbs?$	50	files/rspecfiles.svg
+Slug Files	regex	.*/slugs?/[^/]*\.([cm]?jsx?|php|tsx?)$	50	files/slugfiles.svg
+Storybook Files	regex	.*\.?storybook/[^/]*\.(jsx?|tsx?)$	50	files/storybookfiles.svg
+SVG Dark	regex	.*\.svgz?$	11	files/svg.svg
+SVG Dark	type	SVG	11	files/svg.svg
+Prefs Dark	regex	.*\.prefs?$	11	files/pref.svg
+Database	type	Database Element	10	files/db.svg
+SVG	regex	.*\.svgz?$	10	files/svg.svg
+Images	type	Images	10	files/image.svg
+SVG	type	SVG	10	files/svg.svg
+Preferences	regex	.*\.(ldif|lds?|ini|cnf|config|cfg|mcf|kys|props)$	10	files/preferences.svg
+Envs	regex	.*\.env(\.\w+)?$	10	files/envs.svg
+Configs	regex	.*/(config|settings?|options?|prefs?)(\.(ya?ml|ini|txt|json))?$	10	files/configs.svg
+Prefs	regex	.*\.prefs?$	10	files/pref.svg
+Git	regex	^\.git.*	10	files/git.svg
+Archive	regex	.*\.(z|xz|7z|7zip|gzip|zip|rar|tar)$	10	files/archive.svg
+Archive (2)	regex	.*\.(gz|pzip|saz|tgz|bz2|xar|egg|sit)$	10	files/archive.svg
+Audio	regex	.*\.(mp3|aac|aiff|au|flac|m4a|mpc|mka|son)$	10	files/audio.svg
+Video	regex	.*\.(avi|mp4|m4v|mpg|mpeg|mov|mkv|flv|h264)$	10	files/video.svg
+Video (2)	regex	.*\.(webm|wmv|ogv|3gp|m4v|3gpp|ogm|dvd|divx|qt|yuv)$	10	files/video2.svg
+Clojure	regex	.*\.(clj[cxs]?|clojure|hic|rg)$	10	files/clojure.svg
+CoffeeScript	regex	.*\.(coffee|iced|litcoffee|cjsx)$	10	files/coffeescript.svg
+Dart	regex	.*\.dart$	10	files/dart.svg
+DLang	regex	.*\.di?$	10	files/dlang.svg
+Haskell	regex	.*\.(haskell|hs|hsc|c2hs|lhs|hsig|hs-boot)$	10	files/haskell.svg
+Javascript Minified	regex	.*\.min\.([cm]?js|es6|jsx|ts)$	10	files/jsmin.svg
+JSX	regex	.*\.(jsx|tsx)$	10	files/jsx.svg
+KotlinScript	regex	.*\.kts$	10	files/kotlinscript.svg
+Less	regex	.*\.less$	10	files/less.svg
+Lua	regex	.*\.(lua|pd_lua|rbxs|wlua|luacheckrc|rockspec)$	10	files/lua.svg
+Rust	regex	.*\.(rs|rust|rlib)$	10	files/rust.svg
+SASS	regex	.*\.sass(rc\.[cm]?[jt]s)?$	10	files/sass.svg
+Scala	regex	.*\.(sc|scala|kojo)$	10	files/scala.svg
+SCSS	regex	.*\.scss(rc\.[cm]?[jt]s)?$	10	files/scss.svg
+Font	regex	.*\.(ttf|ttc|pfb|pfm|otf|dfont|pfa|eot|woff2?|tfm)$	10	files/font.svg
+Vue	regex	.*\.vue$	10	files/vue.svg
+Preferences Files	regex	.*/(configs?|prefs?|options?|settings?)/[^/]*\.(json|ya?ml|ini|cfg)$	5	files/preferencesfiles.svg
+Env Files	regex	.*/envs?/[^/]*\.(env|json|ya?ml|ini)$	5	files/envfiles.svg
+CSS Dark	regex	.*\.(css|tss)$	2	files/css.svg
+RBS	regex	.*\.rbs$	1	files/rbs.svg
+Binaries	regex	.*\.(axf|elf|la|objdump|bsdiff|bin|dat|pak|db-journal)$	1	files/binary.svg
+CSS	regex	.*\.(css|tss)$	1	files/css.svg
+CSS 2	regex	.*\.(css|tss)$	1	files/css2.svg
+HTML	regex	.*\.(html|htm|xhtml|mhtml|dtml|kit|latte|isml|scaml)$	1	files/html.svg
+Go	regex	.*\.(go)$	1	files/go.svg
+Java	regex	.*\.(java|jar|war)$	1	files/java.svg
+Javascript	regex	.*\.([cm]?js|es\d)$	1	files/js.svg
+JSON	regex	.*\.(json|cson|jsonc|rsj|ndjson|ejson|ston)$	1	files/json.svg
+Kotlin	regex	.*\.(kt|ktm|kotlin)$	1	files/kotlin.svg
+PHP	regex	.*\.(php[st0-9]?)$	1	files/php.svg
+Python	regex	.*\.(py|ipy|python|py[pt3iwz]|pep)$	1	files/python.svg
+Ruby	regex	.*\.(rb|ruby|rabl)$	1	files/ruby.svg
+Template	regex	.*\.template$	1	files/template.svg
+Text	regex	.*\.(txt|rtf|abt|ans|brf|dri|no|lcov)$	1	files/text.svg
+TypeScript	regex	.*\.(ts|tslint)$	1	files/typeScript.svg
+Binary Object	regex	.*\.(o|out|ko|py[oc])$	1	files/class.svg
+DB	regex	.*\.(dbi?|ddl|dict?|od|schema|db[23]|edn|2da)$	1	files/db.svg
+Lockfiles	regex	.*\.lock$	1	files/lock.svg
+Markdown	regex	.*\.(md|MD|markdown|mk?down|mkd|pmd|jmd)$	1	files/markdown.svg
+XML	regex	.*\.(xml|fxml|jrxml)$	1	files/xml.svg
+XML (2)	regex	.*\.(jnlp|pom|rng|xsl|xslt|xul)$	1	files/xml2.svg
+XSD	regex	.*\.xsd$	1	files/xsd.svg
+YAML	regex	.*\.(yml|yaml|info)$	1	files/yaml.svg
