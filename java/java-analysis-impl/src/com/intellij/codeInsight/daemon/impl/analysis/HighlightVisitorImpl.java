@@ -16,13 +16,15 @@ import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.colors.EditorColorsUtil;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.ModuleRootManager;
+import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.HtmlChunk;
-import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.JavaElementVisitor;
-import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -147,7 +149,10 @@ public class HighlightVisitorImpl extends JavaElementVisitor implements Highligh
 
   private void prepare(@NotNull HighlightInfoHolder holder, @NotNull PsiFile psiFile) {
     // LightJet: without a JDK nothing in java.lang resolves, so every reference is red; keep only syntax errors then.
-    myNoJdk = JavaPsiFacade.getInstance(psiFile.getProject()).findClass(CommonClassNames.JAVA_LANG_OBJECT, psiFile.getResolveScope()) == null;
+    // The JDK is read from the project settings, not the index, so this also works while indexing is paused.
+    Project project = psiFile.getProject();
+    Module module = ModuleUtilCore.findModuleForPsiElement(psiFile);
+    myNoJdk = (module != null ? ModuleRootManager.getInstance(module).getSdk() : ProjectRootManager.getInstance(project).getProjectSdk()) == null;
     myCollector = new JavaErrorCollector(psiFile, error -> reportError(error, holder));
   }
 
