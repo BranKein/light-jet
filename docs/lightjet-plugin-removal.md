@@ -34,7 +34,7 @@ r0의 측정값으로는 [측정 기록](lightjet-measurements.md)의 Baseline 2
 
 다른 플러그인이 필수로 의존하지 않는 묶음입니다.
 
-- IDE Features Trainer (`intellij.featuresTrainer`, `featuresTrainer`). 시작 화면의 Learn과 온보딩 투어도 이 플러그인이 제공합니다. [할 일 목록](lightjet-todo.md)의 해당 항목도 함께 확인하세요.
+- IDE Features Trainer (`intellij.featuresTrainer`, `featuresTrainer`). 학습 레슨과 온보딩 투어를 이 플러그인이 제공합니다. 시작 화면의 Learn 탭 자체는 플랫폼(`LearnIdeWelcomeTab`)이 제공하므로 남습니다. [할 일 목록](lightjet-todo.md)의 해당 항목도 함께 확인하세요.
 - Eclipse keymap (`intellij.keymap.eclipse`, `keymap-eclipse`)
 - Visual Studio keymap (`intellij.keymap.visualStudio`, `keymap-visualStudio`)
 - NetBeans keymap (`intellij.keymap.netbeans`, `keymap-netbeans`)
@@ -44,7 +44,7 @@ r0의 측정값으로는 [측정 기록](lightjet-measurements.md)의 Baseline 2
 - GitLab (`intellij.vcs.gitlab`, `vcs-gitlab`)
 
 단계별 확인:
-- 시작 화면에 Learn 탭이 없고, Help 메뉴에 학습 항목이 없습니다.
+- Help 메뉴에 학습(Learn IDE Features) 항목이 없고, 온보딩 투어가 뜨지 않습니다. 시작 화면의 Learn 탭은 플랫폼 기능이라 남습니다.
 - Settings > Keymap 목록에 Eclipse, Visual Studio, NetBeans가 없습니다.
 - Git 기능 전체와 PlantUML 미리보기, 이미지 보기가 그대로 동작합니다.
 
@@ -227,8 +227,11 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
 
 **C. 기능 확인**
 
-에이전트가 화면을 확인할 수 있으면 직접 확인합니다. 이전 세션에서 화면 기록 권한을 받았으므로 `screencapture`로 화면을 찍어 볼 수 있습니다.
-화면을 볼 수 없거나 조작이 필요한 항목은, 확인할 목록을 정리해서 사용자에게 요청하세요.
+에이전트는 LightJet 화면을 조작하지 않습니다(사용자 결정, 2026-11-28). 클릭, 키 입력, 메뉴·대화상자 열기를 하지 않습니다. 화면 확인은 단계마다 사용자가 직접 합니다.
+- 에이전트는 화면 없이 확인할 수 있는 것만 확인합니다: 실행 로그, `screencapture -x` 화면 사진, 앱 jar와 폴더 내용.
+- 나머지 항목은 "사용자 확인"으로 남기고, 마지막 보고에 **사용자 체크리스트**를 적습니다. 항목마다 무엇을 보면 되는지와 어떻게 여는지(메뉴 경로, 단축키, 테스트 파일)를 한 줄씩 씁니다.
+- 테스트용 폴더는 `~/LightJet-builds/ui-check/`입니다(Git 저장소, Java·JSON·YAML·Shell·HTML·Markdown·`.puml` 파일 포함). 체크리스트는 이 폴더를 기준으로 씁니다.
+- 다음 단계는 사용자가 체크를 마치고 확인해 준 뒤에 시작합니다.
 
 매 단계 확인하는 유지 기능:
 - 폴더와 기존 프로젝트를 엽니다. 프로젝트 뷰, 탭, 키맵이 그대로입니다.
@@ -246,6 +249,8 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
 여기에 그 단계의 "단계별 확인" 항목을 더합니다.
 
 **D. 측정 (자동)**
+
+r3부터 r7까지는 단계마다 측정하지 않습니다(사용자 결정, 2026-11-28). 실행 간 편차가 크고 시간이 오래 걸리므로, r7을 마친 뒤 한 번만 측정해서 r0, r1, r2와 비교합니다. 그 전까지 단계별 기록의 D에는 "r7 이후로 미룸"이라고 적습니다. 아래는 그 측정 때 쓰는 방법입니다.
 
 [측정 방법](lightjet-measurements.md#method)을 그대로 따릅니다. 화면을 건드리지 않는 상태에서 실행하세요.
 
@@ -269,20 +274,20 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 3. 다음 조건을 모두 만족하면 사용자에게 묻지 않고 병합, 태그, 푸시까지 진행합니다.
    - 의존성 검사가 `OK`입니다.
    - 빌드와 설치가 성공했습니다.
-   - 검증 A, B, D를 통과했습니다.
-   - 검증 C에서 실패한 항목이 없습니다. 확인하지 못한 항목은 "건너뜀"으로 이유와 함께 기록하고, 마지막 보고에 따로 적습니다.
+   - 검증 A, B를 통과했습니다. (D는 r7 이후 한 번만 합니다.)
+   - 검증 C에서 에이전트가 확인한 항목 중 실패한 것이 없습니다. 화면 확인 항목은 "사용자 확인"으로 기록하고 마지막 보고의 체크리스트에 넣습니다. 이것은 실패로 보지 않습니다.
 
    하나라도 만족하지 않으면 병합하지 말고 멈춥니다. 단계 브랜치와 커밋은 그대로 두고, 무엇이 왜 실패했는지 보고합니다.
 4. 병합하고 태그를 붙입니다.
    ```sh
    git switch lightjet-dev
    git merge --no-ff lightjet/remove-rN -m "- chore: merge rN plugin removal"
-   git tag -a lightjet-rN -m "LightJet rN: <묶음 이름>. Removed: <모듈 목록>. Startup <초>, footprint <MB>."
+   git tag -a lightjet-rN -m "LightJet rN: <묶음 이름>. Removed: <모듈 목록>."
    git push origin lightjet-dev lightjet-rN
    ```
    r0 태그를 이번에 만들었다면 함께 푸시합니다: `git push origin lightjet-r0`.
 5. 병합한 단계 브랜치는 지웁니다: `git branch -d lightjet/remove-rN`.
-6. 마지막 보고에는 태그와 커밋 SHA, 제거한 플러그인, 측정 중앙값과 앞 단계 대비 차이, 건너뛴 검증 항목을 적습니다.
+6. 마지막 보고에는 태그와 커밋 SHA, 제거한 플러그인, 패키지 크기, 검증 C 결과, 건너뛴 검증 항목, 그리고 사용자 체크리스트(확인할 항목과 여는 방법)를 적습니다. 사용자 확인에서 문제가 나오면 다음 단계 전에 처리합니다.
 
 ### 문제가 생기면
 
@@ -305,7 +310,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - **빌드 로그의 제외 모듈 이름은 문제가 아님 (r1).** 설치 파일 빌드 로그에 `intellij.vcs.git.performanceTesting`, `intellij.properties.copyright`처럼 제외한 플러그인 이름이 들어간 jar가 나옵니다. 남는 플러그인의 선택적 모듈이라 함께 패키지되고, 실행할 때 상대 플러그인이 없으면 로드되지 않습니다. 실행 로그에 ERROR나 로딩 문제가 없으면 넘어가도 됩니다.
 - **설치 파일 빌드는 캐시 덕분에 짧음 (r1).** r1에서는 약 3분 30초가 걸렸습니다. 많이 걸리면 캐시가 깨진 것이니 기록해 두세요. 대신 DMG 수정 시각이 빌드 시작 뒤인지는 매번 확인합니다.
 - **빠른 확인 방법 (r1).** 실행 로그의 `Loaded bundled plugins:` 줄을 쉼표로 나눈 개수가 제거한 플러그인 수만큼 줄어야 합니다(r0 62개 → r1 54개).
-- **화면 확인의 한계 (r1).** 측정과 확인을 하는 동안 사용자가 다른 창을 쓰고 있을 수 있습니다. `screencapture`로는 LightJet 창이 앞에 올 때만 볼 수 있고, 메뉴나 Settings를 여는 조작은 하지 않았습니다. 이런 항목은 jar 안의 파일(예: `keymaps/*.xml`)로 대신 확인하거나 "건너뜀"으로 적습니다.
+- **화면 확인의 한계 (r1–r3).** r1–r3는 화면 조작을 하지 않아 C의 대부분을 "건너뜀"으로 적었습니다. r1–r3에서 건너뛴 항목은 r3 앱에서 에이전트가 화면을 조작해 한 번에 확인했습니다(r3 기록 참고). 이 방식은 너무 오래 걸려, r4부터는 에이전트가 체크리스트를 쓰고 사용자가 단계마다 직접 확인합니다.
 - **지시 충돌로 시작 전에 멈춤 (r2).** Codex 에이전트는 작업 지시와 문서나 `~/.codex/AGENTS.md`가 조금만 달라도 멈춥니다. r2에서 두 번 멈췄습니다: 커밋의 Co-Authored-By 줄(Codex 규칙은 금지), 그리고 "문제가 생기면"의 우회 절차(지시는 즉시 중단). 지시를 바꿀 때는 이 문서도 같이 맞추세요.
 - **hdiutil 경고.** `hdiutil attach/detach`가 deprecated 경고를 내지만 동작에는 문제가 없습니다.
 
@@ -336,6 +341,10 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
   - 건너뜀: 프로젝트 뷰·탭·키맵, 파일 편집·색상(build.gradle/pom.xml 포함), 검색, Java 이동·Find Usages, Git UI, Terminal 위치, Markdown/Mermaid/PlantUML 미리보기, 테마·아이콘, GitHub 메뉴, 알림 화면과 Gradle/Maven 도구 창의 실제 부재. 앱 클릭·입력·메뉴 조작 금지로 확인하지 않았습니다.
 - D: r7 이후로 미룸 (사용자 결정). 진행 중인 측정 스크립트를 종료하고 부분 결과를 `~/LightJet-builds/measure-r3-skipped`로 보존했습니다. 중앙값으로 사용하지 않습니다. LightJet 종료 후 프로세스가 없음을 확인했습니다.
 - 메모: 새로운 문제 없음. 종료 요청 -128 후 앱이 종료되어 강제 종료는 필요하지 않았습니다.
+- 화면 확인 (r3 앱, 에이전트 조작, r1–r3 건너뜀 항목 포함): 테스트 저장소 `~/LightJet-builds/ui-check`에서 확인했습니다.
+  - 통과: 프로젝트 뷰·탭, Go to File, Search Everywhere, Java 색상(SDK 미설정 경고는 테스트 프로젝트 탓), Go to Declaration, Find Usages, Find in Files(3개 파일 3건), JSON/YAML/Shell/HTML 색상, Terminal 시작 위치, Git 커밋·로그·Diff·브랜치 전환, Settings > Keymap(Eclipse·Visual Studio·NetBeans 없음), `.puml` PlantUML 미리보기, Markdown 미리보기와 Mermaid, 시작 시간 알림, Gradle/Maven 도구 창 없음, Help에 Features Trainer 없음, Git 메뉴에 GitHub 있음, Atom 아이콘.
+  - 참고: Coverage 도구 창은 플랫폼 모듈 `intellij.platform.coverage`가, 시작 화면 Learn 탭은 플랫폼(`LearnIdeWelcomeTab`)이 제공하므로 남는 것이 맞습니다. Markdown 안의 PlantUML 코드 블록은 원문으로 보이는데 회귀가 아닙니다. "Shortcuts conflicts" 알림은 upstream 동작입니다.
+  - 사용자 확인: Material Theme UI Lite 테마가 실제로 적용됐는지.
 
 ### r2 (2026-11-28, 커밋 8f37be7c3e68)
 
@@ -360,6 +369,6 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 기능 확인
   - 통과: yometeku 프로젝트가 열리고 프로젝트 뷰가 보입니다. Material Theme UI Lite 테마, Atom Material Icons 아이콘, 시작 시간 알림(10.828s), 사이드바의 GitHub 도구 창 아이콘을 화면으로 확인했습니다.
   - 통과: 앱의 jar에 남은 키맵은 `$default`, Mac, macOS, Emacs, Sublime이고 Eclipse, Visual Studio, NetBeans는 없습니다.
-  - 건너뜀: 시작 화면의 Learn 탭, Help 메뉴, Settings > Keymap 화면, 파일 편집, 검색, Git, Terminal, Markdown/Mermaid/PlantUML 미리보기. 사용자가 화면을 쓰고 있어 메뉴와 대화상자를 조작하지 않았습니다. 사용자에게 확인을 부탁합니다.
+  - 건너뜀: 시작 화면의 Learn 탭, Help 메뉴, Settings > Keymap 화면, 파일 편집, 검색, Git, Terminal, Markdown/Mermaid/PlantUML 미리보기. 사용자가 화면을 쓰고 있어 메뉴와 대화상자를 조작하지 않았습니다. 사용자에게 확인을 부탁합니다. (r3 앱에서 확인함, r3 기록 참고)
 - 측정 중앙값(2–6회): 시작 5.810초, footprint 1,434MB, idle CPU 4.10% (r0 대비 -0.427초, -283MB, -0.06%p). 자세한 값은 [측정 기록](lightjet-measurements.md)에 있습니다.
 - 메모: 첫 측정은 idea.log가 넘어가면서 3회째에 멈췄습니다. 스크립트를 고치고 6회를 처음부터 다시 측정했습니다("문제와 교훈" 참고).
