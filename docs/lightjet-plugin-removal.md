@@ -15,7 +15,7 @@
 | r2 | `lightjet-r2` | 완료 (2026-11-28) | Java 부가 도구 |
 | r3 | `lightjet-r3` | 완료 (2026-11-28) | 빌드 도구 연동 (Gradle, Maven) |
 | r4 | `lightjet-r4` | 완료 (2026-11-28) | 테스트 프레임워크 연동 |
-| r5 | `lightjet-r5` | 할 일 | Groovy, Properties |
+| r5 | `lightjet-r5` | 완료 (2026-11-28) | Groovy, Properties |
 | r6 | `lightjet-r6` | 할 일 | Kotlin |
 | r7 | `lightjet-r7` | 할 일 | 플랫폼 부가 도구 |
 
@@ -334,6 +334,19 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 측정 중앙값: 시작 <초>, footprint <MB>, idle CPU <%> (앞 단계 대비 <차이>)
 - 메모: <예상 밖의 일, 다음 단계에 넘길 것>
 ```
+
+### r5 (2026-11-28, 커밋 99dd6a4540dd)
+
+- 제거: `intellij.groovy`, `intellij.groovy.live.templates`, `intellij.groovy.scripting`, `intellij.properties`. upstream `idea/2026.2.4` 유지.
+- 의존성 검사: 누적 및 r5 단독 검사 통과 (인계된 완료 결과).
+- 빌드: Bazel 성공, 설치 빌드 16:36:05–16:39:27 (3분 22초), exit 0, class version errors empty. DMG 수정 16:39:05로 시작 이후.
+- 크기: DMG 704,552,990 bytes (r4 715,859,110, -11,306,120 bytes), 앱 2031 MiB (r4 2075, -44 MiB).
+- A: 지정한 네 폴더만 제거됨. `~/LightJet-builds/lightjet-r5-plugins.txt`.
+- B: ERROR 0 (r4 0), 플러그인 로딩 문제 없음, 번들 36개 (r4 40), Marketplace 3개 로드. 16:36 빌드, yometeku 열기와 시작 완료 확인. `~/LightJet-builds/lightjet-r5-idea.log`.
+- C: TextMate groovy 번들의 문법 파일 및 `.groovy`/`.gradle` 확장자 등록 확인. 유지 플러그인 로드 확인. 실패 없음. ui-check에 `sample.groovy`, `build.gradle`, `sample.properties` 추가.
+- 건너뜀: 모든 UI 조작 검증은 사용자 결정에 따라 r6 체크리스트로 넘김. r6에서 Groovy/Gradle 색상, Properties 열기·편집·색상 방식을 포함하여 확인. r5 체크리스트는 만들지 않음.
+- D: r7 이후로 미룸 (사용자 결정). 성능 측정 건너뜀.
+- 메모: 새로운 문제 없음. 종료 요청 -128 뒤 프로세스 없음 확인. 사용자 설정 변경 없음.
 
 ### r4 (2026-11-28, 커밋 79208783964d)
 

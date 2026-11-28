@@ -47,7 +47,7 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [x] **Java** (`intellij.java.plugin`). Java 편집, 자동완성, 코드 검사, 리팩터링, 실행 및 디버깅을 지원합니다.
 - [x] **Java IDE customization** (`intellij.java.ide.customization`). IDE에 Java 전용 설정과 동작을 추가합니다. 현재 제품에서 필수입니다.
 - [ ] **Copyright** (`intellij.copyright`). 파일에 저작권 문구를 넣거나 갱신합니다. **제거** (r1에서 제거)
-- [ ] **Properties** (`intellij.properties`). Java의 .properties 파일과 리소스 번들을 편집할 때 사용합니다. **제거**
+- [ ] **Properties** (`intellij.properties`). Java의 .properties 파일과 리소스 번들을 편집할 때 사용합니다. **제거** (r5에서 제거)
 - [x] **Terminal** (`intellij.terminal`). IDE 안에서 셸을 열고 명령을 실행합니다.
 - [x] **TextMate Bundles** (`intellij.textmate.plugin`). TextMate 문법을 사용해 여러 언어의 코드에 색상을 입힙니다.
 - [x] **EditorConfig** (`intellij.editorconfig.plugin`). .editorconfig에 지정된 들여쓰기 등 편집 규칙을 적용합니다.
@@ -65,9 +65,9 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [x] **Commit dialog** (`intellij.vcs.git.commit.modal`). Git 커밋을 별도 대화상자에서 진행할 수 있게 합니다.
 - [x] **GitHub** (`intellij.vcs.github`). GitHub의 Pull Request 등을 IDE에서 처리할 수 있게 합니다.
 - [ ] **GitLab** (`intellij.vcs.gitlab`). GitLab의 Merge Request 등을 IDE에서 처리할 수 있게 합니다. **제거** (r1에서 제거)
-- [ ] **Groovy scripting** (`intellij.groovy.scripting`). Groovy 스크립트 파일을 지원합니다. **제거**
-- [ ] **Groovy** (`intellij.groovy`). Groovy 문법 강조, 자동완성, 코드 분석을 제공합니다. **제거**
-- [ ] **Groovy live templates** (`intellij.groovy.live.templates`). 짧은 키워드를 Groovy 코드 조각으로 펼쳐 줍니다. **제거**
+- [ ] **Groovy scripting** (`intellij.groovy.scripting`). Groovy 스크립트 파일을 지원합니다. **제거** (r5에서 제거)
+- [ ] **Groovy** (`intellij.groovy`). Groovy 문법 강조, 자동완성, 코드 분석을 제공합니다. **제거** (r5에서 제거)
+- [ ] **Groovy live templates** (`intellij.groovy.live.templates`). 짧은 키워드를 Groovy 코드 조각으로 펼쳐 줍니다. **제거** (r5에서 제거)
 - [ ] **JUnit** (`intellij.junit`). JUnit 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거** (r4에서 제거)
 - [ ] **TestNG** (`intellij.testng`). TestNG 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거** (r4에서 제거)
 - [ ] **Java internationalization** (`intellij.java.i18n`). Java 코드의 문자열을 번역용 리소스 번들로 추출하는 작업을 돕습니다. **제거** (r2에서 제거)

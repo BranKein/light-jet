@@ -49,6 +49,12 @@ To try another value without rebuilding, create a user vmoptions file that overr
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
 
+## r5: Groovy and Properties (2026-11-28)
+
+측정은 r7 이후로 미룸 (사용자 결정). 측정 스크립트는 실행하지 않았습니다.
+DMG 704,552,990 bytes (r4 대비 -11,306,120 bytes), 앱 2031 MiB (r4 대비 -44 MiB).
+실행 로그 검증은 통과했으며 성능 중앙값으로 사용하지 않습니다.
+
 ## r4: test framework integration (2026-11-28)
 
 측정은 r7 이후로 미룸 (사용자 결정). 측정 스크립트는 실행하지 않았습니다.

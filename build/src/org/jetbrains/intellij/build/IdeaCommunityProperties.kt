@@ -57,6 +57,11 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   // r4: test framework integrations
   "intellij.junit",
   "intellij.testng",
+  // r5: Groovy and Properties
+  "intellij.groovy",
+  "intellij.groovy.live.templates",
+  "intellij.groovy.scripting",
+  "intellij.properties",
 )
 
 // LightJet: plugin folders that have class version rules in CE_CLASS_VERSIONS.
