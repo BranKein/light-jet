@@ -49,6 +49,20 @@ To try another value without rebuilding, create a user vmoptions file that overr
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
 
+## Built-in Atom icons vs r7 (2026-11-28)
+
+Build: r7 + commits `5e50a58e950a`..`7fe619237513` (Atom Material Icons 210.0.2 ported into `intellij.idea.customization.base`). The Marketplace plugin Atom Material Icons was removed (moved to `~/LightJet-builds/removed-plugins/`). `docs/lightjet-measure.sh 4`, run 1 is warm-up, median of runs 2–4. Logs: `~/LightJet-builds/measure-icons/`.
+
+| Stage | Startup time | JVM → project open | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| r7 | 5.811 s | 1.757 s | 1,271 MB | 1,597 MB | 537 / 792 MB | 4.10% |
+| icons | 3.167 s | 1.793 s | 850 MB | 1,143 MB | 212 / 300 MB | 1.62% |
+| change | -45.5% | +2.0% | -33.1% | -28.4% | -60.5% / -62.1% | -60.5% |
+
+- Every run has exactly one scan (`Reason: On project open`) and no `File type change` line. Runs 2–4 skip the full startup scan. Run 1 did a full scan because the app changed.
+- The memory and CPU drop is larger than the scan alone explains. Removing the plugin also removed its own classes, caches and background work (javassist hacks, tree listeners, the 12 MB common.jar). Not split further.
+- ERROR lines: 0 in all runs.
+
 ## r7 vs r0: after all removal stages (2026-11-28)
 
 - Builds: r7 = `lightjet-r7` (33 bundled plugins), r0 = rebuilt from tag `lightjet-r0` on 2026-11-28 (installer exit 0, same 62 plugin folders as the earlier r0 list). DMG r0 832,866,995 bytes, app 2471 MiB; r7 549,346,268 bytes, 1644 MiB.
