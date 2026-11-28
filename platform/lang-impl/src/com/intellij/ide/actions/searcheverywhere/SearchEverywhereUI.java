@@ -65,6 +65,7 @@ import com.intellij.openapi.progress.util.TooManyUsagesStatus;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.DumbModeBlockedFunctionality;
 import com.intellij.openapi.project.DumbModeBlockedFunctionalityCollector;
+import com.intellij.openapi.project.DumbModeBlockedListener;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.IncompleteDependenciesService;
 import com.intellij.openapi.project.Project;
@@ -944,6 +945,8 @@ public final class SearchEverywhereUI extends BigPopupUI implements UiDataProvid
     if (myProject != null) {
       contributors = DumbService.getInstance(myProject).filterByDumbAwareness(contributorsMap.keySet());
       if (contributors.isEmpty() && DumbService.isDumb(myProject)) {
+        // LightJet: lets on-demand indexing resume when a feature needs indexes
+        myProject.getMessageBus().syncPublisher(DumbModeBlockedListener.TOPIC).functionalityBlocked();
         DumbModeBlockedFunctionalityCollector.INSTANCE.logFunctionalityBlocked(myProject, DumbModeBlockedFunctionality.SearchEverywhere);
         myResultsList.setEmptyText(IdeBundle.message("searcheverywhere.indexing.mode.not.supported",
                                                      myHeader.getSelectedTab().getName()));

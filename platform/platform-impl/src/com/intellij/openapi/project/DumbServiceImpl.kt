@@ -581,12 +581,20 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
     }
   }
 
+  private fun notifyFunctionalityBlocked() {
+    // LightJet: lets on-demand indexing resume when a feature needs indexes
+    project.messageBus.syncPublisher(DumbModeBlockedListener.TOPIC).functionalityBlocked()
+  }
+
   override fun showDumbModeNotification(message: @NlsContexts.PopupContent String) {
-    showDumbModeNotificationForFunctionality(message, DumbModeBlockedFunctionality.Other)
+    notifyFunctionalityBlocked()
+    DumbModeBlockedFunctionalityCollector.logFunctionalityBlocked(project, DumbModeBlockedFunctionality.Other)
+    doShowDumbModeNotification(message)
   }
 
   override fun showDumbModeNotificationForFunctionality(message: @NlsContexts.PopupContent String,
                                                         functionality: DumbModeBlockedFunctionality) {
+    notifyFunctionalityBlocked()
     DumbModeBlockedFunctionalityCollector.logFunctionalityBlocked(project, functionality)
     doShowDumbModeNotification(message)
   }
@@ -597,6 +605,7 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
   override fun showDumbModeNotificationForFunctionalityWithCoalescing(message: @NlsContexts.PopupContent String,
                                                              functionality: DumbModeBlockedFunctionality,
                                                              equality: Any) {
+    notifyFunctionalityBlocked()
     DumbModeBlockedFunctionalityCollector.logFunctionalityBlockedWithCoalescing(project, functionality, equality)
     doShowDumbModeNotification(message)
   }
@@ -612,6 +621,7 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
   }
 
   override fun showDumbModeNotificationForAction(message: @NlsContexts.PopupContent String, actionId: String?) {
+    notifyFunctionalityBlocked()
     if (actionId == null) {
       DumbModeBlockedFunctionalityCollector.logFunctionalityBlocked(project, DumbModeBlockedFunctionality.ActionWithoutId)
     }
@@ -622,6 +632,7 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
   }
 
   override fun showDumbModeNotificationForFailedAction(message: @NlsContexts.PopupContent String, actionId: String?) {
+    notifyFunctionalityBlocked()
     DumbModeBlockedFunctionalityCollector.logActionFailedToExecute(project, actionId)
     doShowDumbModeNotification(message)
   }
@@ -631,6 +642,7 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
     runWhenSmartAndBalloonStillShowing: Runnable,
     actionIds: List<String>,
   ) {
+    notifyFunctionalityBlocked()
     balloon.showDumbModeActionBalloon(
       balloonText = balloonText,
       runWhenSmartAndBalloonStillShowing = {
