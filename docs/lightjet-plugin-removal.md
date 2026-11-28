@@ -14,7 +14,7 @@
 | r1 | `lightjet-r1` | 완료 (2026-11-28) | 학습, 키맵, 부가 도구 |
 | r2 | `lightjet-r2` | 완료 (2026-11-28) | Java 부가 도구 |
 | r3 | `lightjet-r3` | 완료 (2026-11-28) | 빌드 도구 연동 (Gradle, Maven) |
-| r4 | `lightjet-r4` | 할 일 | 테스트 프레임워크 연동 |
+| r4 | `lightjet-r4` | 완료 (2026-11-28) | 테스트 프레임워크 연동 |
 | r5 | `lightjet-r5` | 할 일 | Groovy, Properties |
 | r6 | `lightjet-r6` | 할 일 | Kotlin |
 | r7 | `lightjet-r7` | 할 일 | 플랫폼 부가 도구 |
@@ -301,6 +301,9 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 
 ## 문제와 교훈
 
+- **긴 명령 완료 기록 (r4).** 긴 명령은 완료까지 기다리고 시작 시각과 종료 코드를 기록한 뒤 다음 작업으로 넘어갑니다.
+- **ProjectStoreFactory 설치 로그 (r1–r4).** 설치 로그에 항상 `InstanceNotOverridableException` 4줄이 있으며, 앞 단계에도 나타나는 무해한 기록입니다.
+
 앞 단계에서 겪은 문제입니다. 같은 실수를 하지 않도록 단계를 시작하기 전에 읽으세요. 새로 겪은 문제는 여기에 추가합니다.
 
 - **제외 플러그인의 class version 규칙 (r2).** 첫 설치 빌드는 `verify_class_file_versions`에서 `Rule(path=plugins/java-coverage/lib/java-coverage-rt.jar, version=52)`가 파일과 맞지 않아 실패했습니다. 사용자 결정에 따라 `IdeaCommunityProperties.kt`의 `CE_CLASS_VERSIONS`에서 제외한 플러그인 폴더의 규칙을 빼도록 수정했습니다. JUnit, Gradle, Maven, Groovy의 이후 제거에도 적용됩니다. 재빌드는 성공했습니다.
@@ -329,6 +332,18 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 측정 중앙값: 시작 <초>, footprint <MB>, idle CPU <%> (앞 단계 대비 <차이>)
 - 메모: <예상 밖의 일, 다음 단계에 넘길 것>
 ```
+
+### r4 (2026-11-28, 커밋 79208783964d)
+
+- 제거: `intellij.junit`, `intellij.testng`. Test Runner는 유지했습니다.
+- 의존성 검사: 누적 및 r4 단독 검사 통과 (인계된 완료 결과).
+- 빌드: Bazel 및 설치 빌드 성공 (인계 결과). 설치 16:11:30–16:14:35, 3분 5초, exit 0, class version errors empty. DMG 생성 16:14:19로 시작 이후입니다. 빌드는 반복하지 않았습니다.
+- 크기: DMG 715,859,110 bytes (r3 717,681,891, -1,822,781 bytes), 앱 2075 MiB (r3 2081, -6 MiB).
+- A: 폴더 비교에서 `junit`, `testng`만 제거됨. `~/LightJet-builds/lightjet-r4-plugins.txt`.
+- B: ERROR 0 (r3 0), 플러그인 로딩 문제 없음, 번들 40개 (r3 42), Marketplace 3개 로드. yometeku 열기 및 시작 완료 기록 확인. `~/LightJet-builds/lightjet-r4-idea.log`.
+- C: 로그와 폴더에서 Java, Git, Terminal, Markdown, Mermaid, GitHub, Test Runner 및 Marketplace 플러그인 유지 확인. 실패 없음. 화면 조작은 하지 않았으며 UI 항목은 [사용자 확인](lightjet-checklists/r4.md)으로 남겼습니다.
+- D: r7 이후로 미룸. 성능 측정은 건너뜀 (사용자 결정).
+- 종료 요청 -128 이후 LightJet 프로세스가 없음을 확인했습니다. 사용자 설정은 변경하지 않았습니다.
 
 ### r3 (2026-11-28, 커밋 8f969c725a2c)
 
