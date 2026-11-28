@@ -23,5 +23,11 @@
       <action id="LightJet.T3Code.PairAgain" class="com.lightjet.t3code.PairT3CodeAction" icon="AllIcons.Ide.Link"/>
       <action id="LightJet.T3Code.OpenApp" class="com.lightjet.t3code.OpenT3CodeAppAction" icon="AllIcons.Actions.Execute"/>
     </group>
+    <action id="LightJet.T3Code.AddToChat" class="com.lightjet.t3code.AddToT3CodeAction">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+      <add-to-group group-id="EditorTabPopupMenu" anchor="last"/>
+      <keyboard-shortcut keymap="$default" first-keystroke="meta alt K"/>
+    </action>
   </actions>
 </idea-plugin>

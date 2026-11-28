@@ -9,10 +9,13 @@ import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.MessageType
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
 import kotlinx.coroutines.CoroutineScope
@@ -29,11 +32,14 @@ import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
 import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
+import org.cef.network.CefRequest
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
 import java.awt.FlowLayout
+import java.awt.datatransfer.StringSelection
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
+import java.net.URI
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -48,6 +54,9 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   private val openButton = JButton(T3CodeBundle.message("button.open.app"))
   private var state: T3Server.State? = null
   private var browser: JBCefBrowser? = null
+  private var editorBridge: T3CodeEditorBridge? = null
+  private var pageReady: Boolean? = null
+  private val pendingMentions = ArrayList<String>()
   private var operation: Job? = null
   private var pairing = false
   private var lastRefresh = System.nanoTime() - REFRESH_INTERVAL_NANOS
@@ -80,6 +89,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     val currentBrowser = browser
     if (currentBrowser != null) {
       showProjectStatus()
+      pageReady = null
       currentBrowser.cefBrowser.reload()
     }
     else {
@@ -121,11 +131,31 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
       }
       else {
         pairing = true
+        pageReady = null
         showStatus(T3CodeBundle.message("status.checking"))
         // JBCefBrowser.loadURL logs the complete URL at debug level.
         currentBrowser.cefBrowser.loadURL(pairingUrl)
       }
     }
+  }
+
+  fun addMention(text: String) {
+    pendingMentions.add(text)
+    deliverMentions()
+  }
+
+  private fun deliverMentions() {
+    if (pendingMentions.isEmpty()) return
+    if (jcefSupported && (state == null || state is T3Server.State.Ready && pageReady == null)) return
+    val mention = pendingMentions.joinToString(" ")
+    pendingMentions.clear()
+    if (pageReady != true || editorBridge?.dropMention(mention) != true) copyMention(mention)
+  }
+
+  private fun copyMention(text: String) {
+    CopyPasteManager.getInstance().setContents(StringSelection(text))
+    ToolWindowManager.getInstance(project)
+      .notifyByBalloon(T3_CODE_TOOL_WINDOW_ID, MessageType.INFO, T3CodeBundle.message("status.mention.copied"))
   }
 
   private suspend fun discover(): T3Server.State = runInterruptible(Dispatchers.IO) { T3Server.discover() }
@@ -144,25 +174,36 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
         val needsPairing = !PropertiesComponent.getInstance().isTrueValue(PAIRED_PROPERTY)
         val pairingUrl = if (needsPairing) withContext(Dispatchers.IO) { T3Cli.pairingUrl() } else null
         pairing = pairingUrl != null
-        showBrowser(pairingUrl ?: newState.baseUrl.toString())
+        showBrowser(pairingUrl ?: newState.baseUrl.toString(), newState.baseUrl)
         if (needsPairing && pairingUrl == null) showStatus(T3CodeBundle.message("status.pairing.failed"))
         else showProjectStatus()
       }
     }
+    deliverMentions()
   }
 
-  private fun showBrowser(url: String) {
+  private fun showBrowser(url: String, baseUrl: URI) {
     val view = JBCefBrowser.createBuilder().setUrl(url).build()
     Disposer.register(this, view)
     browser = view
+    val bridge = T3CodeEditorBridge(project, scope, view, baseUrl, ::copyMention)
+    editorBridge = bridge
+    bridge.installFileDrop(::addMention)
 
     // The default load handler logs failed URLs. Use a handler on this browser's private client
     // that reports only the outcome, since a failed navigation can contain a pairing token.
     val client = view.jbCefClient.cefClient
     client.removeLoadHandler()
     client.addLoadHandler(object : CefLoadHandlerAdapter() {
+      override fun onLoadStart(browser: CefBrowser, frame: CefFrame, transitionType: CefRequest.TransitionType) {
+        if (frame.isMain) scope.launch { pageReady = null }
+      }
+
       override fun onLoadEnd(browser: CefBrowser, frame: CefFrame, httpStatusCode: Int) {
-        if (frame.isMain) scope.launch { pageLoaded(httpStatusCode in 200..399) }
+        if (!frame.isMain) return
+        val success = httpStatusCode in 200..399
+        if (success) bridge.installFileLinks(frame)
+        scope.launch { pageLoaded(success) }
       }
 
       override fun onLoadError(
@@ -192,6 +233,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   }
 
   private fun pageLoaded(success: Boolean) {
+    pageReady = success
     if (pairing) {
       pairing = false
       if (success) {
@@ -204,6 +246,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
       }
     }
     else if (!success) showStatus(T3CodeBundle.message("status.load.failed"))
+    deliverMentions()
   }
 
   private fun showProjectStatus() {
