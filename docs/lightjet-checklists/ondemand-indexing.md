@@ -1,12 +1,12 @@
 # LightJet 필요할 때 인덱싱, 업데이트 확인 제거 사용자 확인
 
-설치된 앱: LightJet + 필요할 때 인덱싱 + 자동 업데이트 확인 제거 (커밋 `git log -1` 기준 최신, Git Unversioned·Analyzing·체크박스·JDK 없음 수정 포함).
+설치된 앱: LightJet + 필요할 때 인덱싱 + 자동 업데이트 확인 제거 (커밋 `git log -1` 기준 최신, Git Unversioned·Analyzing·체크박스·JDK 없음 수정, Run/Debug 제거 포함).
 프로젝트를 열어도 스캔과 인덱싱을 일시정지해 두고, 인덱스가 필요한 기능을 처음 쓸 때 시작합니다. 시작할 때 IDE·플러그인 업데이트 확인과 기기 ID 전송도 하지 않습니다. 에디터의 "…files are supported by…" 추천 배너를 없앴고, `.kts` 파일에 글씨 색이 칠해집니다.
 테스트 프로젝트: 평소 쓰는 프로젝트(예: yometeku)를 엽니다.
 
 ## 먼저
 
-- [ ] LightJet > About LightJet에서 빌드 날짜가 **2026-11-29 02:01 (KST)** 인지 확인합니다. 다르면 다른 LightJet 복사본이 열린 것이니 여기서 멈추고 알려 주세요.
+- [ ] LightJet > About LightJet에서 빌드 날짜가 **2026-11-29 02:20 (KST)** 인지 확인합니다. 다르면 다른 LightJet 복사본이 열린 것이니 여기서 멈추고 알려 주세요.
 
 ## 열자마자 (인덱싱 일시정지)
 
@@ -42,6 +42,14 @@
 
 - [ ] `build.gradle.kts` 같은 `.kts` 파일을 열어 키워드·문자열·주석에 글씨 색이 칠해지는지 확인합니다.
 - [ ] 에디터 위에 "*.kts files are supported by IntelliJ IDEA" 같은 추천 배너가 더 이상 뜨지 않는지 확인합니다.
+
+## Run/Debug 제거
+
+- [ ] 상단 툴바 오른쪽에 실행 구성 선택, ▶, 🐞 버튼이 없는지 확인합니다.
+- [ ] 메인 메뉴에 Run 메뉴가 없고, Build 메뉴는 Refactor 다음에 있는지 확인합니다.
+- [ ] `main` 메서드가 있는 Java 파일을 열면 줄 번호 옆에 ▶ 아이콘이 없는지 확인합니다.
+- [ ] 에디터, 에디터 탭, Project 뷰에서 우클릭하면 Run/Debug 항목이 없는지 확인합니다.
+- [ ] 위 확인을 하는 동안 오른쪽 아래에 빨간 오류 표시(IDE Internal Error)가 뜨지 않는지 확인합니다.
 
 ## 업데이트 확인
 
