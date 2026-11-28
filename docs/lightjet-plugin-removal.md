@@ -229,7 +229,7 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
 
 에이전트는 LightJet 화면을 조작하지 않습니다(사용자 결정, 2026-11-28). 클릭, 키 입력, 메뉴·대화상자 열기를 하지 않습니다. 화면 확인은 단계마다 사용자가 직접 합니다.
 - 에이전트는 화면 없이 확인할 수 있는 것만 확인합니다: 실행 로그, `screencapture -x` 화면 사진, 앱 jar와 폴더 내용.
-- 나머지 항목은 "사용자 확인"으로 남기고, 마지막 보고에 **사용자 체크리스트**를 적습니다. 항목마다 무엇을 보면 되는지와 어떻게 여는지(메뉴 경로, 단축키, 테스트 파일)를 한 줄씩 씁니다.
+- 나머지 항목은 "사용자 확인"으로 남기고, **사용자 체크리스트**를 Markdown 문서 `docs/lightjet-checklists/rN.md`로 만듭니다. 항목마다 `- [ ]` 체크박스, 무엇을 보면 되는지, 어떻게 여는지(메뉴 경로, 단축키, 테스트 파일)를 적습니다. 위쪽에 설치된 앱 버전(태그)과 테스트 폴더 여는 방법을, 아래쪽에 문제가 있을 때 알려 줄 내용(무엇을 했고 무엇이 보였는지)을 적습니다. 매 단계의 유지 기능과 그 단계의 "단계별 확인"을 모두 넣습니다. 이 문서는 결과 문서 커밋에 함께 넣습니다.
 - 테스트용 폴더는 `~/LightJet-builds/ui-check/`입니다(Git 저장소, Java·JSON·YAML·Shell·HTML·Markdown·`.puml` 파일 포함). 체크리스트는 이 폴더를 기준으로 씁니다.
 - 다음 단계는 사용자가 체크를 마치고 확인해 준 뒤에 시작합니다.
 
@@ -287,7 +287,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
    ```
    r0 태그를 이번에 만들었다면 함께 푸시합니다: `git push origin lightjet-r0`.
 5. 병합한 단계 브랜치는 지웁니다: `git branch -d lightjet/remove-rN`.
-6. 마지막 보고에는 태그와 커밋 SHA, 제거한 플러그인, 패키지 크기, 검증 C 결과, 건너뛴 검증 항목, 그리고 사용자 체크리스트(확인할 항목과 여는 방법)를 적습니다. 사용자 확인에서 문제가 나오면 다음 단계 전에 처리합니다.
+6. 마지막 보고에는 태그와 커밋 SHA, 제거한 플러그인, 패키지 크기, 검증 C 결과, 건너뛴 검증 항목, 그리고 사용자 체크리스트 문서의 경로를 적습니다. 사용자 확인에서 문제가 나오면 다음 단계 전에 처리합니다.
 
 ### 문제가 생기면
 
@@ -344,7 +344,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 화면 확인 (r3 앱, 에이전트 조작, r1–r3 건너뜀 항목 포함): 테스트 저장소 `~/LightJet-builds/ui-check`에서 확인했습니다.
   - 통과: 프로젝트 뷰·탭, Go to File, Search Everywhere, Java 색상(SDK 미설정 경고는 테스트 프로젝트 탓), Go to Declaration, Find Usages, Find in Files(3개 파일 3건), JSON/YAML/Shell/HTML 색상, Terminal 시작 위치, Git 커밋·로그·Diff·브랜치 전환, Settings > Keymap(Eclipse·Visual Studio·NetBeans 없음), `.puml` PlantUML 미리보기, Markdown 미리보기와 Mermaid, 시작 시간 알림, Gradle/Maven 도구 창 없음, Help에 Features Trainer 없음, Git 메뉴에 GitHub 있음, Atom 아이콘.
   - 참고: Coverage 도구 창은 플랫폼 모듈 `intellij.platform.coverage`가, 시작 화면 Learn 탭은 플랫폼(`LearnIdeWelcomeTab`)이 제공하므로 남는 것이 맞습니다. Markdown 안의 PlantUML 코드 블록은 원문으로 보이는데 회귀가 아닙니다. "Shortcuts conflicts" 알림은 upstream 동작입니다.
-  - 사용자 확인: Material Theme UI Lite 테마가 실제로 적용됐는지.
+  - 사용자 확인: Material Theme UI Lite 테마 적용. 사용자가 확인했습니다(통과).
 
 ### r2 (2026-11-28, 커밋 8f37be7c3e68)
 
