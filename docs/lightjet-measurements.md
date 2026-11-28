@@ -49,6 +49,12 @@ To try another value without rebuilding, create a user vmoptions file that overr
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
 
+## r6: Kotlin (2026-11-28)
+
+측정은 r7 이후로 미룸 (사용자 결정). 측정 스크립트는 실행하지 않았습니다.
+DMG 550,007,774 bytes (r5 대비 -154,545,216 bytes), 앱 1647 MiB (r5 대비 -384 MiB).
+실행 로그 검증은 통과했으며 성능 중앙값으로 사용하지 않습니다.
+
 ## r5: Groovy and Properties (2026-11-28)
 
 측정은 r7 이후로 미룸 (사용자 결정). 측정 스크립트는 실행하지 않았습니다.

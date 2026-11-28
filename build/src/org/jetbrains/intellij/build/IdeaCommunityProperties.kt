@@ -62,6 +62,9 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   "intellij.groovy.live.templates",
   "intellij.groovy.scripting",
   "intellij.properties",
+  // r6: Kotlin
+  "kotlin.plugin",
+  "intellij.compose.ide.plugin",
 )
 
 // LightJet: plugin folders that have class version rules in CE_CLASS_VERSIONS.

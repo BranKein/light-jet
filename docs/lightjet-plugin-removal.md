@@ -16,7 +16,7 @@
 | r3 | `lightjet-r3` | 완료 (2026-11-28) | 빌드 도구 연동 (Gradle, Maven) |
 | r4 | `lightjet-r4` | 완료 (2026-11-28) | 테스트 프레임워크 연동 |
 | r5 | `lightjet-r5` | 완료 (2026-11-28) | Groovy, Properties |
-| r6 | `lightjet-r6` | 할 일 | Kotlin |
+| r6 | `lightjet-r6` | 완료 (2026-11-28) | Kotlin |
 | r7 | `lightjet-r7` | 할 일 | 플랫폼 부가 도구 |
 
 r0 태그는 첫 작업을 시작하기 전에 `lightjet-dev`의 그 시점 커밋에 붙입니다.
@@ -108,7 +108,7 @@ Properties는 Groovy, Gradle for Java, Java i18n, Maven이 필수로 의존합�
 
 - Kotlin (`kotlin.plugin`, `Kotlin`). 소스에서는 `KotlinPluginBuilder.MAIN_KOTLIN_PLUGIN_MODULE`로 참조합니다.
 - Compose IDE support (`intellij.compose.ide.plugin`, `compose-ide-plugin`). Kotlin에 필수로 의존합니다.
-- Artifact resolver (`intellij.java.aetherDependencyResolver.plugin`, `java-aetherDependencyResolver-plugin`). Kotlin과 Maven만 이 플러그인을 필수로 사용합니다.
+- Artifact resolver (`intellij.java.aetherDependencyResolver.plugin`, `java-aetherDependencyResolver-plugin`): 유지 (Java가 필요로 함, r6에서 확인).
 
 단계별 확인:
 - `.kt`와 `.kts` 파일에 TextMate의 kotlin 번들로 색상이 입혀집니다.
@@ -302,6 +302,8 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 
 ## 문제와 교훈
 
+- **content-module 의존성 누락 (r6).** 의존성 스크립트는 다른 플러그인의 content-module 의존성을 놓칩니다. Artifact resolver 제거 후 설치 빌드가 `EssentialPluginMissingException: Missing essential plugins: com.intellij.java, com.intellij.java.ide`로 실패했습니다. Java의 `intellij.java.ui`가 resolver를 요구하므로 제거를 revert하고 유지했습니다. 설치 빌드의 essential-plugin 검사가 이를 발견했습니다.
+
 - **긴 명령 완료 기록 (r4).** 긴 명령은 완료까지 기다리고 시작 시각과 종료 코드를 기록한 뒤 다음 작업으로 넘어갑니다.
 - **ProjectStoreFactory 설치 로그 (r1–r4).** 설치 로그에 항상 `InstanceNotOverridableException` 4줄이 있으며, 앞 단계에도 나타나는 무해한 기록입니다.
 
@@ -334,6 +336,19 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 측정 중앙값: 시작 <초>, footprint <MB>, idle CPU <%> (앞 단계 대비 <차이>)
 - 메모: <예상 밖의 일, 다음 단계에 넘길 것>
 ```
+
+### r6 (2026-11-28, 커밋 2da6bd568904)
+
+- 제거: `kotlin.plugin`, `intellij.compose.ide.plugin`. upstream `idea/2026.2.4` 유지. Artifact resolver 제거 커밋은 revert함 (Java 필수 의존성).
+- 의존성 검사: 편집 전 검사 통과 (인계 결과). 스크립트의 content-module 한계는 위 문제와 교훈 참고.
+- 빌드: Bazel 성공. 재설치 빌드 16:49:19–16:52:00 (2분 41초), exit 0, class version `errors=<empty list>`. DMG 수정 16:51:45로 시작 이후.
+- 크기: DMG 550,007,774 bytes (r5 704,552,990, -154,545,216 bytes), 앱 1647 MiB (r5 2031, -384 MiB).
+- A: Kotlin, compose-ide-plugin 폴더만 제거. resolver 유지. `~/LightJet-builds/lightjet-r6-plugins.txt`.
+- B: ERROR 0 (r5 0), 로딩 문제 없음, 번들 34개 (r5 36), Marketplace 3개 로드. 빌드 날짜 07:49 GMT, yometeku 시작 완료 확인. `~/LightJet-builds/lightjet-r6-idea.log`.
+- C: TextMate kotlin 문법과 `.kt` 등록 확인. package.json에는 `.kts` 선언이 없어 실제 색상은 사용자 확인. 실패 없음. `sample.kt`, `build.gradle.kts` 추가.
+- 두 번째 전체 스캔은 남음: `2026-11-28 16:52:27,738` UnindexedFilesScanner `Started scanning for indexing of [yometeku]. Reason: File type change: added - null, removed - null`.
+- 건너뜀: UI 동작·편집·색상은 사용자 결정으로 r7 통합 체크리스트에 넘김. r6 체크리스트 없음. `.kt`/`.kts` TextMate 색상 및 유지 기능 확인 필요.
+- D: r7 이후로 미룸. 측정 스크립트 실행 안 함. LightJet 종료 및 프로세스 없음 확인.
 
 ### r5 (2026-11-28, 커밋 99dd6a4540dd)
 
