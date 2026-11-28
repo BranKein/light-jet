@@ -18,5 +18,9 @@
     <postStartupActivity implementation="com.intellij.idea.customization.base.lightjet.LightJetStartupTimeActivity"/>
     <notificationGroup id="LightJet Startup Time" displayType="BALLOON"
                        bundle="messages.LightJetBundle" key="notification.group.startup.time"/>
+
+    <!-- LightJet: built-in Atom Material file and folder icons (MIT, see lightjet/atom/LICENSE) -->
+    <fileIconProvider implementation="com.intellij.idea.customization.base.lightjet.icons.LightJetAtomFileIconProvider" order="first"/>
+    <iconProvider implementation="com.intellij.idea.customization.base.lightjet.icons.LightJetAtomIconProvider" order="first"/>
   </extensions>
 </idea-plugin>
