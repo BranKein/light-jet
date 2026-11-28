@@ -25,6 +25,7 @@
     - 상태 표시줄에서 인덱싱을 일시정지할 수 있음.
   - 안 되는 것: 가장 큰 `Stubs` 인덱스에는 필요할 때 계산하는 경로가 없음. 기능 대부분은 "인덱싱이 끝났으면 인덱스가 완전하다"는 전제로 동작하므로, 인덱싱을 미뤄 두면 결과가 비거나 틀릴 수 있음.
   - 실행할 때마다 두 번째 스캔이 돔 (2026-11-28, 시작 시간 타이머로 확인): JVM 시작 약 7.5초 뒤 `File type change: added - null, removed - null` 이유로 프로젝트 전체(2,495개 파일)를 다시 스캔해서 약 2초가 더 걸림. 이것 때문에 시작 시간이 약 9.6초로 나옴. 어떤 플러그인이 늦게 파일 종류를 등록하는지 찾으면 줄일 수 있음.
+    - 원인 (2026-11-28): Atom Material Icons의 시작 작업 `IconPathPatcherActivity`가 `FileTypeManagerEx.fireFileTypesChanged()`(빈 이벤트)를 보내고, `FileBasedIndexFileTypeListener`가 이를 받아 전체 스캔을 예약함. 플러그인 아이콘과 규칙을 `intellij.idea.customization.base`(`src/lightjet/icons`, `resources/lightjet/atom`)로 옮겨 이벤트 없이 앱 시작 때 설치함. 사용자 확인: `docs/lightjet-checklists/icons.md`.
   - 실현 가능성
     - 쉬움: 큰 폴더를 Excluded로 지정, 플러그인을 빼서 인덱서 줄이기, 위 Registry 키 켜기. 모두 설정이나 번들 수준이라 원본 병합에 영향이 없음.
     - 어려움: 프로젝트를 열 때 인덱싱 예약을 막고 기능을 처음 쓸 때 시작하게 하기. 인덱싱 코어(`UnindexedFilesScanner`, `DumbService`)를 고쳐야 해서 원본을 병합할 때마다 충돌 위험이 있음. 위 방법을 다 쓴 뒤에도 측정상 필요할 때만 검토.
