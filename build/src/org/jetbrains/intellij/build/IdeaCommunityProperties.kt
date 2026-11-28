@@ -65,6 +65,8 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   // r6: Kotlin
   "kotlin.plugin",
   "intellij.compose.ide.plugin",
+  // r7: platform extra tools
+  "intellij.platform.structuralSearch.plugin",
 )
 
 // LightJet: plugin folders that have class version rules in CE_CLASS_VERSIONS.
