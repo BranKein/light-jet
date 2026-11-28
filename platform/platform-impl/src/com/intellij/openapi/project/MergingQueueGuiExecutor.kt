@@ -6,10 +6,12 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.DumbModeStatisticsCollector.IndexingFinishType
 import com.intellij.openapi.project.MergingTaskQueue.QueuedTask
 import com.intellij.openapi.project.MergingTaskQueue.SubmissionReceipt
 import com.intellij.openapi.project.SingleTaskExecutor.AutoclosableProgressive
+import com.intellij.openapi.project.UnindexedFilesScannerExecutor.Companion.LIGHTJET_INDEXING_START_GATE
 import com.intellij.openapi.util.NlsContexts.ProgressText
 import com.intellij.openapi.util.NlsContexts.ProgressTitle
 import com.intellij.platform.ide.progress.suspender.TaskSuspender
@@ -23,6 +25,7 @@ import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import org.jetbrains.annotations.ApiStatus
 import org.jetbrains.annotations.TestOnly
 import java.util.concurrent.atomic.AtomicBoolean
@@ -122,6 +125,17 @@ open class MergingQueueGuiExecutor<T : MergeableQueueTask<T>> protected construc
         mySingleTaskExecutor.clearScheduledFlag() // reset the flag before peeking the following task
         taskQueue.extractNextTask().use { task ->
           if (task == null) return@Supplier submittedTaskCount
+          // LightJet: wait before entering task code. A queue purge can cancel this wait without starting indexing.
+          val startGate = project.getUserData(LIGHTJET_INDEXING_START_GATE)
+          if (startGate?.isCompleted == false) {
+            val released = runBlockingCancellable {
+              select<Boolean> {
+                startGate.onAwait { true }
+                task.taskJob.onJoin { false }
+              }
+            }
+            if (!released) continue
+          }
           runSingleTask(reporter, task, activity)
         }
       }

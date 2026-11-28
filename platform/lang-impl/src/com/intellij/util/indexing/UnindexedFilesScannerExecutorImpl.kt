@@ -15,6 +15,7 @@ import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.FilesScanningTask
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.UnindexedFilesScannerExecutor
+import com.intellij.openapi.project.UnindexedFilesScannerExecutor.Companion.LIGHTJET_INDEXING_START_GATE
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.NlsContexts.ProgressText
@@ -137,6 +138,8 @@ class UnindexedFilesScannerExecutorImpl(private val project: Project, cs: Corout
           // which is about to be running.
           isRunning.first { it == true }
 
+          // LightJet: leave the task queued until demand, before taking the mutex or recording an interrupted scan.
+          project.getUserData(LIGHTJET_INDEXING_START_GATE)?.await()
           scanningIndexingMutex.lock(mutexOwner)
           mutexAcquired = true
 

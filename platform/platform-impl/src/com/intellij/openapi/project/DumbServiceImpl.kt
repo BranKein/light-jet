@@ -758,6 +758,13 @@ open class DumbServiceImpl @NonInjectable @VisibleForTesting constructor(
     ApplicationManager.getApplication().assertWriteIntentLockAcquired()
     LOG.assertTrue(myProject.isInitialized, "Project should have been initialized")
 
+    // LightJet: a synchronous request to drain the queue is demand for indexes.
+    val startGate = project.getUserData(UnindexedFilesScannerExecutor.LIGHTJET_INDEXING_START_GATE)
+    if (startGate?.isCompleted == false) {
+      notifyFunctionalityBlocked()
+      if (!startGate.isCompleted) return
+    }
+
     // there is no race: myTaskQueue is only updated from EDT
     if (!taskQueue.isEmpty) {
       incrementDumbCounterBlocking(Throwable())

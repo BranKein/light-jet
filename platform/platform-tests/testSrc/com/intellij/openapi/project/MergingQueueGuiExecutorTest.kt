@@ -7,6 +7,7 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.MergingQueueGuiExecutor.ExecutorStateListener
 import com.intellij.openapi.project.MergingTaskQueue.SubmissionReceipt
 import com.intellij.openapi.project.MergingTaskQueueTest.LoggingTask
+import com.intellij.openapi.project.UnindexedFilesScannerExecutor.Companion.LIGHTJET_INDEXING_START_GATE
 import com.intellij.openapi.util.CheckedDisposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.NlsContexts
@@ -15,6 +16,8 @@ import com.intellij.testFramework.ProjectRule
 import com.intellij.util.SystemProperties
 import com.intellij.util.concurrency.Semaphore
 import junit.framework.TestCase
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.time.withTimeoutOrNull
@@ -28,6 +31,7 @@ import org.junit.runners.JUnit4
 import java.time.Duration
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.Phaser
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -197,6 +201,46 @@ class MergingQueueGuiExecutorTest {
     TestCase.assertEquals(1, executor.backgroundTasksSubmittedCount)
 
     stopExecutor(executor)
+  }
+
+  @Test
+  fun `test on-demand indexing holds queued tasks and lets them be cancelled`() {
+    val gate = CompletableDeferred<Unit>()
+    val waitStarted = LinkedBlockingQueue<Unit>()
+    val observedGate = object : Deferred<Unit> by gate {
+      override val onAwait
+        get() = gate.onAwait.also { waitStarted.add(Unit) }
+    }
+    project.putUserData(LIGHTJET_INDEXING_START_GATE, observedGate)
+
+    val performLog = ConcurrentLinkedDeque<Int>()
+    val disposeLog = ConcurrentLinkedDeque<Int>()
+    val queue = MergingTaskQueue<LoggingTask>()
+    val executor = BareMergingQueueGuiExecutor(
+      project, queue, ValidatingListener(AtomicReference<Throwable>()), "title", "suspend"
+    )
+    try {
+      queue.addTask(LoggingTask(1, performLog, disposeLog))
+      executor.startBackgroundProcess(onFinish = {})
+      assertNotNull(waitStarted.poll(5, TimeUnit.SECONDS), "The first task should wait for the startup gate")
+      executor.cancelAllTasks()
+      stopExecutor(executor)
+      assertEquals(emptyList(), performLog.toList())
+      assertEquals(listOf(1), disposeLog.toList())
+
+      queue.addTask(LoggingTask(2, performLog, disposeLog))
+      executor.startBackgroundProcess(onFinish = {})
+      assertNotNull(waitStarted.poll(5, TimeUnit.SECONDS), "Purging the queue should leave the startup gate closed")
+      assertEquals(emptyList(), performLog.toList())
+      gate.complete(Unit)
+      stopExecutor(executor)
+      assertEquals(listOf(2), performLog.toList())
+    }
+    finally {
+      gate.complete(Unit)
+      project.putUserData(LIGHTJET_INDEXING_START_GATE, null)
+      stopExecutor(executor)
+    }
   }
 
   @Test

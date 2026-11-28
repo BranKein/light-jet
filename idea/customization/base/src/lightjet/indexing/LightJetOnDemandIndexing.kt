@@ -11,6 +11,7 @@ import com.intellij.openapi.project.DumbModeBlockedListener
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.UnindexedFilesScannerExecutor
+import com.intellij.openapi.project.UnindexedFilesScannerExecutor.Companion.LIGHTJET_INDEXING_START_GATE
 import com.intellij.openapi.startup.InitProjectActivity
 import com.intellij.openapi.util.registry.RegistryManager
 import com.intellij.openapi.wm.WindowManager
@@ -74,6 +75,7 @@ internal class LightJetOnDemandIndexing(private val project: Project, private va
           }
         })
 
+        project.putUserData(LIGHTJET_INDEXING_START_GATE, requested)
         LOG.info("LightJet on-demand indexing: paused")
         isHoldingPause = true
         try {

@@ -2,10 +2,12 @@
 package com.intellij.openapi.project
 
 import com.intellij.openapi.components.service
+import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.util.NlsContexts.ProgressText
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.annotations.ApiStatus
@@ -31,6 +33,9 @@ interface UnindexedFilesScannerExecutor {
   fun submitTask(task: FilesScanningTask): Future<*>
 
   companion object {
+    // LightJet: one project-open gate shared by the scanning and dumb-task queues.
+    val LIGHTJET_INDEXING_START_GATE: Key<Deferred<Unit>> = Key.create("lightjet.indexing.start.gate")
+
     @JvmStatic
     fun getInstance(project: Project): UnindexedFilesScannerExecutor = project.service<UnindexedFilesScannerExecutor>()
 

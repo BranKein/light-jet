@@ -290,6 +290,11 @@ public class MergingTaskQueue<T extends MergeableQueueTask<T>> {
       Disposer.dispose(task);
     }
 
+    // LightJet: waiting for on-demand indexing must stop if this task is cancelled.
+    @NotNull Job getTaskJob() {
+      return taskJob;
+    }
+
     public void executeTask(@NotNull RawProgressReporter reporter) {
       // this is the cancellation check
       try {
