@@ -66,7 +66,6 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   "kotlin.plugin",
   "intellij.compose.ide.plugin",
   // r7: platform extra tools
-  "intellij.platform.structuralSearch.plugin",
   "intellij.platform.execution.serviceView.plugin",
 )
 
