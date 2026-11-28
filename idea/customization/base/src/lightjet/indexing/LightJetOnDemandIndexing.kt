@@ -43,6 +43,11 @@ internal class LightJetIndexingPreInit : InitProjectActivity {
 internal class LightJetOnDemandIndexing(private val project: Project, private val scope: CoroutineScope) {
   private val requested = CompletableDeferred<Unit>()
 
+  /** True while LightJet holds scanning and indexing paused for this project. */
+  @Volatile
+  var isHoldingPause: Boolean = false
+    private set
+
   fun pause(scanner: UnindexedFilesScannerExecutor) {
     // The executor records both pause requests before entering this block.
     scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -70,7 +75,13 @@ internal class LightJetOnDemandIndexing(private val project: Project, private va
         })
 
         LOG.info("LightJet on-demand indexing: paused")
-        requested.await()
+        isHoldingPause = true
+        try {
+          requested.await()
+        }
+        finally {
+          isHoldingPause = false
+        }
       }
     }
   }

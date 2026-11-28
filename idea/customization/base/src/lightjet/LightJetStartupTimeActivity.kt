@@ -1,8 +1,10 @@
 // Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.idea.customization.base.lightjet
 
+import com.intellij.idea.customization.base.lightjet.indexing.LightJetOnDemandIndexing
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbService
@@ -36,7 +38,9 @@ internal class LightJetStartupTimeActivity : ProjectActivity, DumbAware {
 
     val scanner = UnindexedFilesScannerExecutor.getInstance(project)
     val dumbService = DumbService.getInstance(project)
-    fun isBusy() = dumbService.isDumb || scanner.isRunning.value || scanner.hasQueuedTasks
+    val onDemandIndexing = project.service<LightJetOnDemandIndexing>()
+    // While on-demand indexing holds the pause, the project stays dumb on purpose; count that as idle.
+    fun isBusy() = !onDemandIndexing.isHoldingPause && (dumbService.isDumb || scanner.isRunning.value || scanner.hasQueuedTasks)
 
     var idleSince: Instant? = null
     while (true) {
