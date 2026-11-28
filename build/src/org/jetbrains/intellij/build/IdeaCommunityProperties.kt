@@ -68,7 +68,6 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   // r7: platform extra tools
   "intellij.platform.structuralSearch.plugin",
   "intellij.platform.execution.serviceView.plugin",
-  "intellij.platform.todo.plugin",
 )
 
 // LightJet: plugin folders that have class version rules in CE_CLASS_VERSIONS.
