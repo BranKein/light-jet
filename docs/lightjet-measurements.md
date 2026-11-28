@@ -49,6 +49,10 @@ To try another value without rebuilding, create a user vmoptions file that overr
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
 
+## r3: build tool integration (2026-11-28)
+
+Performance measurement was deferred until after r7 by the user's decision. The running script was stopped; partial output is preserved at `~/LightJet-builds/measure-r3-skipped` and is not used for comparison.
+
 ## r2: Java optional tools (2026-11-28)
 
 - Build: `lightjet/remove-r2` at `8f37be7c3e68`. Removed: Bytecode Viewer, Java Decompiler, Java internationalization, Java Coverage, Eclipse integration, JavaFX.

@@ -55,12 +55,12 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [x] **JSON** (`intellij.json`). JSON 문법 강조, 유효성 검사, 자동완성을 제공합니다.
 - [x] **YAML** (`intellij.yaml`). YAML 문법 강조, 유효성 검사, 자동완성을 제공합니다.
 - [x] **HTML Tools** (`intellij.html.tools`). 태그 입력 등 HTML 편집 작업을 돕습니다.
-- [ ] **Artifacts Repository Search** (`intellij.repository.search`). 빌드 파일에 추가할 라이브러리를 저장소에서 검색합니다. **제거**
-- [ ] **Maven** (`intellij.maven.plugin`). Maven 프로젝트를 가져오고 Maven 작업과 의존성을 관리합니다. **제거**
-- [ ] **Gradle** (`intellij.gradle.plugin`). Gradle 프로젝트를 가져오고 Gradle 작업을 실행합니다. **제거**
-- [ ] **Declarative Gradle language** (`intellij.android.gradle.declarative.lang.ide`). 선언형 Gradle 설정 파일의 편집을 지원합니다. **제거**
-- [ ] **Android Gradle DSL** (`intellij.android.gradle.dsl`). IDE가 Android 프로젝트의 Gradle 설정을 해석할 수 있게 합니다. **제거**
-- [ ] **Gradle for Java** (`intellij.gradle.java.plugin`). Gradle 연동에 Java 프로젝트 지원을 추가합니다. **제거**
+- [ ] **Artifacts Repository Search** (`intellij.repository.search`). 빌드 파일에 추가할 라이브러리를 저장소에서 검색합니다. **제거** (r3에서 제거)
+- [ ] **Maven** (`intellij.maven.plugin`). Maven 프로젝트를 가져오고 Maven 작업과 의존성을 관리합니다. **제거** (r3에서 제거)
+- [ ] **Gradle** (`intellij.gradle.plugin`). Gradle 프로젝트를 가져오고 Gradle 작업을 실행합니다. **제거** (r3에서 제거)
+- [ ] **Declarative Gradle language** (`intellij.android.gradle.declarative.lang.ide`). 선언형 Gradle 설정 파일의 편집을 지원합니다. **제거** (r3에서 제거)
+- [ ] **Android Gradle DSL** (`intellij.android.gradle.dsl`). IDE가 Android 프로젝트의 Gradle 설정을 해석할 수 있게 합니다. **제거** (r3에서 제거)
+- [ ] **Gradle for Java** (`intellij.gradle.java.plugin`). Gradle 연동에 Java 프로젝트 지원을 추가합니다. **제거** (r3에서 제거)
 - [x] **Git** (`intellij.vcs.git`). Git 상태, 로그, 변경 비교, 커밋, 브랜치 작업을 지원합니다.
 - [x] **Commit dialog** (`intellij.vcs.git.commit.modal`). Git 커밋을 별도 대화상자에서 진행할 수 있게 합니다.
 - [x] **GitHub** (`intellij.vcs.github`). GitHub의 Pull Request 등을 IDE에서 처리할 수 있게 합니다.

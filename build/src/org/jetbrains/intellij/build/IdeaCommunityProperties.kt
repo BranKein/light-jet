@@ -47,6 +47,13 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   "intellij.java.coverage",
   "intellij.eclipse",
   "intellij.javaFX.community",
+  // r3: build tool integration
+  "intellij.android.gradle.declarative.lang.ide",
+  "intellij.android.gradle.dsl",
+  "intellij.gradle.java.plugin",
+  "intellij.gradle.plugin",
+  "intellij.maven.plugin",
+  "intellij.repository.search",
 )
 
 // LightJet: plugin folders that have class version rules in CE_CLASS_VERSIONS.
