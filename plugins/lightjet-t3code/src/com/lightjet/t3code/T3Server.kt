@@ -1,0 +1,70 @@
+package com.lightjet.t3code
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
+import java.io.IOException
+import java.net.InetAddress
+import java.net.URI
+import java.net.URISyntaxException
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+
+internal object T3Server {
+  private val home = System.getenv("T3CODE_HOME")?.takeIf(String::isNotBlank)?.let(Path::of)
+                     ?: Path.of(System.getProperty("user.home"), ".t3")
+  val cli: Path = home.resolve("bin/t3")
+  val macApp: Path = Path.of("/Applications/T3 Code (Beta).app")
+
+  private val probeTimeout = Duration.ofSeconds(2)
+  private val httpClient by lazy {
+    HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).connectTimeout(probeTimeout).build()
+  }
+
+  sealed interface State {
+    data object NotInstalled : State
+    data object NotRunning : State
+    data class Ready(val baseUrl: URI) : State
+  }
+
+  fun discover(): State {
+    if (!Files.exists(cli) && !Files.exists(macApp)) return State.NotInstalled
+
+    return try {
+      val runtime = Json.parseToJsonElement(Files.readString(home.resolve("userdata/server-runtime.json"))) as? JsonObject
+                    ?: return State.NotRunning
+      val host = (runtime["host"] as? JsonPrimitive)?.contentOrNull ?: return State.NotRunning
+      val port = (runtime["port"] as? JsonPrimitive)?.intOrNull ?: return State.NotRunning
+      val pid = (runtime["pid"] as? JsonPrimitive)?.longOrNull ?: return State.NotRunning
+      if (port !in 1..65535 || pid <= 0 || ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isEmpty) return State.NotRunning
+
+      val baseUrl = URI("http", null, host, port, "/", null, null)
+      if (!isLoopbackHost(baseUrl.host)) return State.NotRunning
+      val request = HttpRequest.newBuilder(baseUrl).timeout(probeTimeout).GET().build()
+      val response = httpClient.send(request, HttpResponse.BodyHandlers.discarding())
+      if (response.statusCode() == 200) State.Ready(baseUrl) else State.NotRunning
+    }
+    catch (_: IOException) {
+      State.NotRunning
+    }
+    catch (_: IllegalArgumentException) {
+      State.NotRunning
+    }
+    catch (_: URISyntaxException) {
+      State.NotRunning
+    }
+  }
+
+  private fun isLoopbackHost(host: String): Boolean {
+    if (host.equals("localhost", ignoreCase = true)) return true
+    // Only resolve numeric addresses. The desktop server is local to the IDE host.
+    return (host.startsWith('[') || host.all { it.isDigit() || it == '.' }) && InetAddress.getByName(host).isLoopbackAddress
+  }
+}
