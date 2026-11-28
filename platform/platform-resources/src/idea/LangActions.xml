@@ -627,7 +627,7 @@
       <separator/>
       <reference ref="ProjectViewPopupMenuModifyGroup"/>
       <separator/>
-      <reference ref="ProjectViewPopupMenuRunGroup"/>
+      <!-- LightJet: no Run/Debug UI. -->
       <reference ref="SplitRevealGroup"/>
       <separator/>
       <reference ref="VersionControlsGroup"/>
@@ -682,7 +682,7 @@
       <separator/>
       <reference ref="ProjectViewPopupMenuModifyGroup"/>
       <separator/>
-      <reference ref="ProjectViewPopupMenuRunGroup"/>
+      <!-- LightJet: no Run/Debug UI. -->
       <reference ref="SplitRevealGroup"/>
       <separator/>
       <reference ref="VersionControlsGroup"/>
@@ -805,7 +805,7 @@
       <separator/>
       <reference ref="CutCopyPasteGroup"/>
       <separator/>
-      <reference ref="RunContextPopupGroup"/>
+      <!-- LightJet: no Run/Debug UI. -->
       <reference ref="SplitRevealGroup"/>
       <reference ref="VersionControlsGroup"/>
       <separator/>
@@ -836,7 +836,7 @@
       <separator/>
 
       <group id="EditorPopupMenu.Run">
-        <reference ref="RunContextPopupGroup"/>
+        <!-- LightJet: no Run/Debug UI. -->
       </group>
       <reference ref="SplitRevealGroup"/>
       <separator/>
@@ -853,7 +853,7 @@
       <reference ref="AssociateWithFileType"/>
       <reference ref="MarkFileAs"/>
       <separator/>
-      <reference ref="RunContextPopupGroup"/>
+      <!-- LightJet: no Run/Debug UI. -->
       <reference ref="SplitRevealGroup"/>
       <separator/>
       <reference ref="VersionControlsGroup"/>
@@ -878,7 +878,7 @@
       <separator/>
       <action id="UsageView.ShowRecentFindUsages" class="com.intellij.find.impl.ShowRecentFindUsagesAction" use-shortcut-of="ShowSearchHistory"/>
       <separator/>
-      <reference ref="RunContextGroup"/>
+      <!-- LightJet: no Run/Debug UI. -->
       <separator/>
       <reference ref="ExportToTextFile"/>
     </group>
@@ -924,7 +924,7 @@
       <reference ref="FindUsages"/>
       <reference ref="RefactoringMenu"/>
       <separator/>
-      <reference ref="RunContextPopupGroup"/>
+      <!-- LightJet: no Run/Debug UI. -->
       <reference ref="SplitRevealGroup"/>
       <separator/>
       <reference ref="ReformatCode"/>

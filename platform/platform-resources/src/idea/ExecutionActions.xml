@@ -58,19 +58,18 @@
       <action id="StopBackgroundProcesses" class="com.intellij.execution.actions.StopBackgroundProcessesAction"/>
       <action id="ShowLiveRunConfigurations" class="com.intellij.execution.actions.ShowRunningListAction"/>
 
-      <add-to-group group-id="MainMenu" anchor="after" relative-to-action="RefactoringMenu"/>
+      <!-- LightJet: no Run/Debug UI. -->
     </group>
     <!--endregion-->
 
     <!--region Build Main Menu-->
     <group id="BuildMenu" popup="true" class="com.intellij.ide.actions.NonEmptyActionGroup">
-      <add-to-group group-id="MainMenu" anchor="before" relative-to-action="RunMenu"/>
+      <add-to-group group-id="MainMenu" anchor="after" relative-to-action="RefactoringMenu"/>
     </group>
     <!--endregion-->
 
-    <action id="NewUiRunWidget" class="com.intellij.execution.ui.RedesignedRunToolbarWrapper">
-      <add-to-group group-id="MainToolbarRight" anchor="first"/>
-    </action>
+    <!-- LightJet: no Run/Debug UI. -->
+    <action id="NewUiRunWidget" class="com.intellij.execution.ui.RedesignedRunToolbarWrapper"/>
 
     <group id="RunToolbarMainActionGroup">
       <action class="com.intellij.execution.ui.RedesignedRunConfigurationSelector" id="RedesignedRunConfigurationSelector"/>
@@ -86,7 +85,6 @@
 
     <group id="ExecutionTargetsToolbarGroup" searchable="false" popup="false">
       <reference ref="ExecutionTargets"/>
-      <add-to-group group-id="MainToolbarRight" anchor="before" relative-to-action="NewUiRunWidget"/>
     </group>
 
     <!--region Main Toolbar -->
