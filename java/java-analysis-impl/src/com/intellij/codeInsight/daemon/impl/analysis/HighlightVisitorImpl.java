@@ -20,7 +20,9 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.openapi.util.text.HtmlChunk;
+import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.JavaElementVisitor;
+import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -64,6 +66,7 @@ import static com.intellij.util.ObjectUtils.tryCast;
 public class HighlightVisitorImpl extends JavaElementVisitor implements HighlightVisitor {
   private Map<String, String> myTooltipStyles;
   private JavaErrorCollector myCollector;
+  private boolean myNoJdk;
 
   protected HighlightVisitorImpl() {
   }
@@ -143,10 +146,13 @@ public class HighlightVisitorImpl extends JavaElementVisitor implements Highligh
   }
 
   private void prepare(@NotNull HighlightInfoHolder holder, @NotNull PsiFile psiFile) {
+    // LightJet: without a JDK nothing in java.lang resolves, so every reference is red; keep only syntax errors then.
+    myNoJdk = JavaPsiFacade.getInstance(psiFile.getProject()).findClass(CommonClassNames.JAVA_LANG_OBJECT, psiFile.getResolveScope()) == null;
     myCollector = new JavaErrorCollector(psiFile, error -> reportError(error, holder));
   }
 
   private void reportError(@NotNull JavaCompilationError<?, ?> error, @NotNull HighlightInfoHolder holder) {
+    if (myNoJdk && error.kind() != SYNTAX_ERROR) return;
     if (error.psiForKind(SYNTAX_ERROR)
       .filter(e -> HighlightErrorFilter.EP_NAME.findFirstSafe(e.getProject(), filter -> !filter.shouldHighlightErrorElement(e)) != null)
       .isPresent()) {

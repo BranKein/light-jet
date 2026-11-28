@@ -21,7 +21,7 @@
 
     <moduleConfigurationEditorProvider implementation="com.intellij.openapi.module.WebModuleConfigurationEditorProvider"/>
 
-    <editorNotificationProvider implementation="com.intellij.codeInsight.daemon.impl.SdkSetupNotificationProvider"/>
+    <!-- LightJet: no "Project JDK is not defined" banner in the editor. -->
     <applicationSettings service="com.intellij.platform.templates.ProjectTemplateExportable"/>
   </extensions>
 
