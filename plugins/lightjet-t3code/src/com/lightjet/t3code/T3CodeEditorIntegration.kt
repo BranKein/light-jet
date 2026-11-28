@@ -43,8 +43,6 @@ internal class AddToT3CodeAction : DumbAwareAction() {
     val project = e.project ?: return
     val files = selectedFiles(e)
     if (files.isEmpty()) return
-    val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(T3_CODE_TOOL_WINDOW_ID) ?: return
-
     val editor = e.getData(CommonDataKeys.HOST_EDITOR) ?: e.getData(CommonDataKeys.EDITOR)
     val file = files.singleOrNull()
     val mention = if (file != null && editor != null && editor.virtualFile == file && editor.selectionModel.hasSelection() &&
@@ -56,6 +54,11 @@ internal class AddToT3CodeAction : DumbAwareAction() {
     else {
       files.joinToString(" ") { fileMention(it.name, it.path) }
     }
+    selectedT3ThreadEditor(project)?.let {
+      it.addMention(mention)
+      return
+    }
+    val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(T3_CODE_TOOL_WINDOW_ID) ?: return
     toolWindow.activate {
       val panel = toolWindow.contentManager.selectedContent?.component as? T3CodePanel
       panel?.addMention(mention)

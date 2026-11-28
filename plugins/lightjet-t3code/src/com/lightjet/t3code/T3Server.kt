@@ -62,9 +62,27 @@ internal object T3Server {
     }
   }
 
+  fun environmentId(baseUrl: URI): String? = try {
+    val endpoint = baseUrl.resolve(".well-known/t3/environment")
+    val request = HttpRequest.newBuilder(endpoint).timeout(probeTimeout).GET().build()
+    val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+    if (response.statusCode() != 200) return null
+    val environmentId = ((Json.parseToJsonElement(response.body()) as? JsonObject)?.get("environmentId") as? JsonPrimitive)?.contentOrNull
+    environmentId?.takeIf { ENVIRONMENT_ID.matches(it) }
+  }
+  catch (e: InterruptedException) {
+    Thread.currentThread().interrupt()
+    null
+  }
+  catch (_: Exception) {
+    null
+  }
+
   private fun isLoopbackHost(host: String): Boolean {
     if (host.equals("localhost", ignoreCase = true)) return true
     // Only resolve numeric addresses. The desktop server is local to the IDE host.
     return (host.startsWith('[') || host.all { it.isDigit() || it == '.' }) && InetAddress.getByName(host).isLoopbackAddress
   }
+
+  private val ENVIRONMENT_ID = Regex("[A-Za-z0-9-]{1,64}")
 }

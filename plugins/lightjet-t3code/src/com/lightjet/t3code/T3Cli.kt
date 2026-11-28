@@ -5,8 +5,15 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.ProcessOutput
 import com.intellij.execution.util.ExecUtil
 import com.intellij.openapi.diagnostic.logger
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import java.net.URI
 import java.nio.file.Files
+import java.time.Instant
 
 internal object T3Cli {
   private const val COMMAND_TIMEOUT_MS = 10_000
@@ -40,6 +47,34 @@ internal object T3Cli {
     return null
   }
 
+  fun threads(projectPath: String): List<T3Thread>? {
+    val output = run(listOf(T3Server.cli.toString(), "thread", "list", "--json", "--project", projectPath)) ?: return null
+    if (!output.succeeded()) return null
+    return try {
+      val threads = Json.parseToJsonElement(output.stdout) as? JsonArray ?: return null
+      threads.mapNotNull { element ->
+        val thread = element as? JsonObject ?: return@mapNotNull null
+        val threadId = (thread["threadId"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        val title = (thread["title"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        val status = (thread["status"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+        val updatedAt = (thread["updatedAt"] as? JsonPrimitive)?.contentOrNull?.let(::parseInstant)
+        val parentThreadId = (thread["parentThreadId"] as? JsonPrimitive)?.contentOrNull
+        val pinned = (thread["pinned"] as? JsonPrimitive)?.booleanOrNull ?: false
+        T3Thread(threadId, title, status, updatedAt, parentThreadId, pinned)
+      }
+    }
+    catch (_: Exception) {
+      null
+    }
+  }
+
+  private fun parseInstant(value: String): Instant? = try {
+    Instant.parse(value)
+  }
+  catch (_: Exception) {
+    null
+  }
+
   private fun isWebUrl(value: String): Boolean = try {
     val uri = URI(value)
     (uri.scheme == "http" || uri.scheme == "https") && uri.host != null && uri.userInfo == null
@@ -57,3 +92,12 @@ internal object T3Cli {
 
   private fun ProcessOutput.succeeded(): Boolean = exitCode == 0 && !isTimeout && !isCancelled
 }
+
+internal data class T3Thread(
+  val threadId: String,
+  val title: String,
+  val status: String,
+  val updatedAt: Instant?,
+  val parentThreadId: String?,
+  val pinned: Boolean,
+)
