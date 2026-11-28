@@ -25,7 +25,7 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 목록을 정의하는 소스 파일입니다. [ProductModulesLayout.kt](../platform/build-scripts/src/org/jetbrains/intellij/build/productLayout/ProductModulesLayout.kt)
 
 - [ ] **DevKit Runtime** (`intellij.dev`). PSI로 코드 구조를 살펴보고 IDE 플러그인을 개발할 때 쓰는 도구입니다. 개발용은 유지. **제거**
-- [ ] **Artifact resolver** (`intellij.java.aetherDependencyResolver.plugin`). 다른 기능에 필요한 Maven 라이브러리를 찾아 내려받습니다. 제거 전에 의존성을 확인해야 합니다. **제거**
+- [ ] **Artifact resolver** (`intellij.java.aetherDependencyResolver.plugin`). 다른 기능에 필요한 Maven 라이브러리를 찾아 내려받습니다. **유지 (Java가 필요로 함, r6에서 확인)**
 - [x] **JCEF** (`intellij.jcef.plugin`). IDE 안에서 Chromium으로 웹 화면을 표시합니다. Markdown 미리보기와 에이전트 패널에 필요한지 확인해야 합니다.
 - [x] **Shared libraries** (`intellij.libraries.misc.plugin`). OpenCSV와 Commons Text 같은 공용 라이브러리를 제공합니다. 제거 전에 의존성을 확인해야 합니다.
 - [x] **Bookmarks** (`intellij.platform.bookmarks.plugin`). 파일이나 줄을 북마크로 저장해 빠르게 다시 이동할 수 있게 합니다.
@@ -83,12 +83,12 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [ ] **Grazie** (`intellij.grazie`). 지원하는 텍스트의 맞춤법, 문법, 문체를 검사합니다. **제거** (r1에서 제거)
 - [ ] **IDE Features Trainer** (`intellij.featuresTrainer`). IDE 기능을 직접 따라 해 볼 수 있는 튜토리얼을 제공합니다. **제거** (r1에서 제거)
 - [ ] **TOML** (`intellij.toml`). TOML 파일 편집을 지원합니다.
-- [ ] **Kotlin** (`kotlin.plugin`). Kotlin 편집, 자동완성, 코드 검사, 리팩터링, 실행 구성을 지원합니다. **제거**
+- [ ] **Kotlin** (`kotlin.plugin`). Kotlin 편집, 자동완성, 코드 검사, 리팩터링, 실행 구성을 지원합니다. **제거** (r6에서 제거)
 - [ ] **Eclipse keymap** (`intellij.keymap.eclipse`). Eclipse 방식의 키보드 단축키를 제공합니다. **제거** (r1에서 제거)
 - [ ] **Visual Studio keymap** (`intellij.keymap.visualStudio`). Visual Studio 방식의 키보드 단축키를 제공합니다. **제거** (r1에서 제거)
 - [ ] **NetBeans keymap** (`intellij.keymap.netbeans`). NetBeans 방식의 키보드 단축키를 제공합니다. **제거** (r1에서 제거)
 - [ ] **Performance Testing** (`intellij.performanceTesting`). 스크립트로 IDE 작업을 반복 실행해 성능을 측정합니다. **제거** (r1에서 제거)
-- [ ] **Compose IDE support** (`intellij.compose.ide.plugin`). Compose 개발에 필요한 IDE 도구를 제공합니다. **제거**
+- [ ] **Compose IDE support** (`intellij.compose.ide.plugin`). Compose 개발에 필요한 IDE 도구를 제공합니다. **제거** (r6에서 제거)
 
 ## Community 제품 추가 구성
 
