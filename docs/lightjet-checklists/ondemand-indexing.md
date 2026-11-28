@@ -1,12 +1,12 @@
 # LightJet 필요할 때 인덱싱, 업데이트 확인 제거 사용자 확인
 
-설치된 앱: LightJet + 필요할 때 인덱싱 + 자동 업데이트 확인 제거 (커밋 `git log -1` 기준 최신, Git Unversioned·Analyzing 수정 포함).
+설치된 앱: LightJet + 필요할 때 인덱싱 + 자동 업데이트 확인 제거 (커밋 `git log -1` 기준 최신, Git Unversioned·Analyzing·체크박스 수정 포함).
 프로젝트를 열어도 스캔과 인덱싱을 일시정지해 두고, 인덱스가 필요한 기능을 처음 쓸 때 시작합니다. 시작할 때 IDE·플러그인 업데이트 확인과 기기 ID 전송도 하지 않습니다. 에디터의 "…files are supported by…" 추천 배너를 없앴고, `.kts` 파일에 글씨 색이 칠해집니다.
 테스트 프로젝트: 평소 쓰는 프로젝트(예: yometeku)를 엽니다.
 
 ## 먼저
 
-- [ ] LightJet > About LightJet에서 빌드 날짜가 **2026-11-29 01:25 (KST)** 인지 확인합니다. 다르면 다른 LightJet 복사본이 열린 것이니 여기서 멈추고 알려 주세요.
+- [ ] LightJet > About LightJet에서 빌드 날짜가 **2026-11-29 01:35 (KST)** 인지 확인합니다. 다르면 다른 LightJet 복사본이 열린 것이니 여기서 멈추고 알려 주세요.
 
 ## 열자마자 (인덱싱 일시정지)
 
@@ -18,6 +18,7 @@
   - Cmd+Shift+O(파일 이름 검색)로 파일을 찾습니다.
   - Cmd+Shift+F(Find in Files)로 글자를 찾습니다.
   - Git 도구 창(커밋, 변경 목록)을 엽니다. "Unversioned files are not available during file scanning" 대신 새 파일(Unversioned Files)이 보이는지 확인합니다.
+  - 같은 커밋 트리의 체크박스가 원래 IntelliJ 모양(둥근 모서리, 체크 표시)인지 확인합니다.
   - 에디터 오른쪽 위에 "Analyzing..." 글자가 보이지 않는지 확인합니다.
 - [ ] 일시정지된 동안 오른쪽 아래 진행 막대가 멈춰 있는지(움직이지 않는지) 확인합니다.
 - [ ] 시작 시간 알림의 숫자를 적어 주세요. 지난번은 약 3.0–4.2초였습니다.
