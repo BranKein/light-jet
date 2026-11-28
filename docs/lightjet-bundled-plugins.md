@@ -33,10 +33,10 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [x] **Navigation Bar** (`intellij.platform.navbar.plugin`). 프로젝트에서 현재 파일의 위치를 보여 주고 다른 폴더나 파일로 이동하게 해 줍니다.
 - [ ] **Test Runner** (`intellij.platform.testRunner.plugin`). 테스트 결과를 보여 주고 실패한 테스트로 이동하게 해 줍니다. **제거** → 제거 불가. 필수 플러그인인 Java IDE customization이 필수로 의존합니다 ([제거 계획](lightjet-plugin-removal.md)).
 - [x] **Recent Files** (`intellij.platform.recentFiles.plugin`). 최근에 사용한 파일과 위치를 다시 엽니다.
-- [ ] **Structural Search** (`intellij.platform.structuralSearch.plugin`). 코드 구조를 기준으로 패턴을 검색하고 바꿉니다. **제거**
+- [ ] **Structural Search** (`intellij.platform.structuralSearch.plugin`). 코드 구조를 기준으로 패턴을 검색하고 바꿉니다. **유지 (Java가 필요로 함, r7에서 확인)**
 - [x] **Structure View** (`intellij.platform.structureView.plugin`). 현재 파일의 함수, 클래스, 문서 섹션 등을 목록으로 보여 줍니다.
-- [ ] **Services** (`intellij.platform.execution.serviceView.plugin`). Services 창에서 서비스와 지원되는 실행 구성을 보여 줍니다. **제거**
-- [ ] **TODO** (`intellij.platform.todo.plugin`). 프로젝트 파일의 TODO 주석을 모아 보여 줍니다. **제거**
+- [ ] **Services** (`intellij.platform.execution.serviceView.plugin`). Services 창에서 서비스와 지원되는 실행 구성을 보여 줍니다. **제거** (r7에서 제거)
+- [ ] **TODO** (`intellij.platform.todo.plugin`). 프로젝트 파일의 TODO 주석을 모아 보여 줍니다. **유지 (Java가 필요로 함, r7에서 확인)**
 - [x] **Agent Client Protocol** (`intellij.platform.acp.plugin`). 코딩 에이전트 연동에 쓰는 ACP를 지원합니다. 제거 전에 에이전트 패널의 연동 방식을 확인해야 합니다.
 - [x] **Images** (`intellij.platform.images`). IDE에서 이미지 파일을 열고 미리 볼 수 있게 합니다.
 

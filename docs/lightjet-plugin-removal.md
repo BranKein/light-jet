@@ -17,7 +17,7 @@
 | r4 | `lightjet-r4` | 완료 (2026-11-28) | 테스트 프레임워크 연동 |
 | r5 | `lightjet-r5` | 완료 (2026-11-28) | Groovy, Properties |
 | r6 | `lightjet-r6` | 완료 (2026-11-28) | Kotlin |
-| r7 | `lightjet-r7` | 할 일 | 플랫폼 부가 도구 |
+| r7 | `lightjet-r7` | 완료 (2026-11-28) | 플랫폼 부가 도구 (Services만) |
 
 r0 태그는 첫 작업을 시작하기 전에 `lightjet-dev`의 그 시점 커밋에 붙입니다.
 r0의 측정값으로는 [측정 기록](lightjet-measurements.md)의 Baseline 2 중 4096m 행을 씁니다.
@@ -119,13 +119,13 @@ Properties는 Groovy, Gradle for Java, Java i18n, Maven이 필수로 의존합�
 플랫폼 기본 목록(`DEFAULT_BUNDLED_PLUGINS`)에 있는 플러그인입니다.
 계획에서는 빌드로 확인할 때까지 남기기로 했었기 때문에 마지막에 제거합니다.
 
-- Structural Search (`intellij.platform.structuralSearch.plugin`, `platform-structuralSearch-plugin`)
+- Structural Search (`intellij.platform.structuralSearch.plugin`, `platform-structuralSearch-plugin`): 유지 (Java가 필요로 함, r7에서 확인). Java가 필수로 싣는 `intellij.java.typeMigration`이 `intellij.platform.structuralSearch`에 의존합니다.
 - Services (`intellij.platform.execution.serviceView.plugin`, `platform-execution-serviceView-plugin`)
-- TODO (`intellij.platform.todo.plugin`, `platform-todo-plugin`)
+- TODO (`intellij.platform.todo.plugin`, `platform-todo-plugin`): 유지 (Java가 필요로 함, r7에서 확인). `intellij.java.impl`이 `intellij.platform.todo`와 `intellij.platform.todo.backend`에 의존합니다.
 
 단계별 확인:
 - Find in Files, Search Everywhere, Replace in Files가 동작합니다.
-- TODO와 Services 도구 창이 없습니다.
+- Services 도구 창이 없습니다. Structural Search(Edit > Find > Search Structurally)와 TODO 도구 창은 남아 있습니다.
 
 ### 이번 계획에서 빼는 것
 
@@ -303,6 +303,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 ## 문제와 교훈
 
 - **content-module 의존성 누락 (r6).** 의존성 스크립트는 다른 플러그인의 content-module 의존성을 놓칩니다. Artifact resolver 제거 후 설치 빌드가 `EssentialPluginMissingException: Missing essential plugins: com.intellij.java, com.intellij.java.ide`로 실패했습니다. Java의 `intellij.java.ui`가 resolver를 요구하므로 제거를 revert하고 유지했습니다. 설치 빌드의 essential-plugin 검사가 이를 발견했습니다.
+  - r7에서 같은 일이 다시 생겼습니다. TODO 제거 후 `Plugin 'Java' (com.intellij.java) has dependency on 'intellij.platform.todo.backend' which is not installed`로 실패했습니다. 오류에는 첫 번째 누락만 나오므로, 소스에서 Java의 필수 content module(`java/plugin/resources/META-INF/plugin.xml`)과 그 `<dependencies>`를 확인해 Structural Search도 함께 되돌렸습니다. 플랫폼 플러그인을 빼기 전에는 `./tools/rg.cmd '<module name="<모듈>' --glob '*.xml'`로 누가 필수로 쓰는지 먼저 찾으세요.
 
 - **긴 명령 완료 기록 (r4).** 긴 명령은 완료까지 기다리고 시작 시각과 종료 코드를 기록한 뒤 다음 작업으로 넘어갑니다.
 - **ProjectStoreFactory 설치 로그 (r1–r4).** 설치 로그에 항상 `InstanceNotOverridableException` 4줄이 있으며, 앞 단계에도 나타나는 무해한 기록입니다.
@@ -336,6 +337,20 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 측정 중앙값: 시작 <초>, footprint <MB>, idle CPU <%> (앞 단계 대비 <차이>)
 - 메모: <예상 밖의 일, 다음 단계에 넘길 것>
 ```
+
+### r7 (2026-11-28, 커밋 18787531dd7f)
+
+- 제거: `intellij.platform.execution.serviceView.plugin`. Structural Search와 TODO 제거 커밋은 revert함 (Java 필수 의존성). upstream `idea/2026.2.4` 유지.
+- 의존성 검사: 누적 검사와 r7 단독 검사 모두 통과. 그러나 첫 설치 빌드(16:56:21–16:56:38)가 exit 1, `EssentialPluginMissingException: Missing essential plugins: com.intellij.java, com.intellij.java.ide` (Java가 `intellij.platform.todo.backend` 필요)로 실패. 위 문제와 교훈 참고.
+- 빌드: Bazel 성공. 재설치 빌드 16:59:02 시작, exit 0, class version `errors=<empty list>`, `InstanceNotOverridableException` 4줄(무해). DMG 수정 17:01:29로 시작 이후.
+- 크기: DMG 549,346,268 bytes (r6 550,007,774, -661,506 bytes), 앱 1644 MiB (`du -sk`, r6 1647, -3 MiB).
+- A: `platform-execution-serviceView-plugin` 폴더만 제거. 33개. `~/LightJet-builds/lightjet-r7-plugins.txt`.
+- B: ERROR 0 (r6 0), 로딩 문제 없음, 번들 33개 (r6 34), Marketplace 3개 로드. 빌드 날짜 07:59:00 GMT. 시작 시간 로그 8.556s (측정값 아님). `~/LightJet-builds/lightjet-r7-idea.log`.
+- C: 실행 로그에 serviceView, structuralSearch, todo 관련 예외 없음. 테스트 파일 추가 없음.
+- 두 번째 전체 스캔은 남음: `2026-11-28 17:03:00,758` UnindexedFilesScanner `Started scanning for indexing of [yometeku]. Reason: File type change: added - null, removed - null`.
+- 건너뜀: UI 확인은 `docs/lightjet-checklists/r7.md`로 넘김(측정 뒤 작성).
+- D: 다음 측정 라운드에서 r0과 함께 측정.
+- 메모: r7의 마지막 단계(설치 이후)는 Codex가 설치 빌드 후 멈춰 Claude가 이어서 했습니다.
 
 ### r6 (2026-11-28, 커밋 2da6bd568904)
 
