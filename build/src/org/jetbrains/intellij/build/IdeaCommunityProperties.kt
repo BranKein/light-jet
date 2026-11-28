@@ -29,6 +29,10 @@ val MAVEN_ARTIFACTS_ADDITIONAL_MODULES: PersistentList<String> = persistentListO
   "intellij.space.java.jps",
 ) + JewelMavenArtifacts.STANDALONE.keys
 
+// LightJet: `-Dlightjet.variant=dev` builds "LightJet Dev", a second install for testing LightJet changes.
+// It has its own app name, bundle id and config/system folders, so it runs next to the daily LightJet.
+val LIGHTJET_DEV: Boolean = System.getProperty("lightjet.variant") == "dev"
+
 // LightJet: bundled plugins removed from the product, by release. See docs/lightjet-plugin-removal.md.
 private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   // r1: learning, keymaps, optional tools
@@ -208,10 +212,11 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
   override fun createMacCustomizer(projectHome: Path): MacDistributionCustomizer = ideaCommunityMacCustomizer(communityHomeDir)
 
   override fun getSystemSelector(appInfo: ApplicationInfoProperties, buildNumber: String): String {
-    return "IdeaIC${appInfo.majorVersion}.${appInfo.minorVersionMainPart}"
+    val prefix = if (LIGHTJET_DEV) "LightJetDev" else "IdeaIC"
+    return "$prefix${appInfo.majorVersion}.${appInfo.minorVersionMainPart}"
   }
 
-  override fun getBaseArtifactName(appInfo: ApplicationInfoProperties, buildNumber: String): String = "LightJet-$buildNumber"
+  override fun getBaseArtifactName(appInfo: ApplicationInfoProperties, buildNumber: String): String = if (LIGHTJET_DEV) "LightJet-Dev-$buildNumber" else "LightJet-$buildNumber"
 
   override fun getOutputDirectoryName(appInfo: ApplicationInfoProperties): String = "idea-ce"
 }
@@ -310,9 +315,9 @@ inline fun ideaCommunityMacCustomizer(
   urlSchemes = listOf("idea")
   associateIpr = true
   fileAssociations = FileAssociation.from("java", "groovy", "kt", "kts")
-  bundleIdentifier = "com.jetbrains.intellij.ce"
+  bundleIdentifier = if (LIGHTJET_DEV) "com.lightjet.dev" else "com.jetbrains.intellij.ce"
 
-  rootDirectoryName { _, _ -> "LightJet.app" }
+  rootDirectoryName { _, _ -> if (LIGHTJET_DEV) "LightJet Dev.app" else "LightJet.app" }
 
   executableFilePatterns { base, _, _, _ ->
     val kotlinExecutables = KotlinBinaries.kotlinCompilerExecutables

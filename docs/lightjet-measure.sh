@@ -3,6 +3,7 @@
 # The method and the meaning of each column are in docs/lightjet-measurements.md.
 #
 # Usage: docs/lightjet-measure.sh <runs> <out-dir>
+#   LIGHTJET_APP picks the app (default /Applications/LightJet.app; "/Applications/LightJet Dev.app" for Dev).
 #   Run 1 is the warm-up run. Leave it out of the median.
 #   To change the max heap, write a user vmoptions file before running (see the doc).
 set -u
@@ -10,7 +11,8 @@ RUNS=${1:-6}
 OUT=${2:-.}
 APP=${LIGHTJET_APP:-/Applications/LightJet.app}
 PROJ=${LIGHTJET_PROJECT:-$HOME/IdeaProjects/yometeku}
-LOG=$HOME/Library/Logs/JetBrains/IdeaIC2026.2/idea.log
+if [[ $APP == *"LightJet Dev.app" ]]; then SELECTOR=LightJetDev2026.2; else SELECTOR=IdeaIC2026.2; fi
+LOG=$HOME/Library/Logs/JetBrains/$SELECTOR/idea.log
 JCMD=$APP/Contents/jbr/Contents/Home/bin/jcmd
 SETTLE=${LIGHTJET_SETTLE:-60}  # seconds to wait after the startup notification
 SAMPLE=${LIGHTJET_SAMPLE:-60}  # seconds of idle CPU sampling (quick check: LIGHTJET_SETTLE=10 LIGHTJET_SAMPLE=5)
@@ -38,7 +40,7 @@ if [[ -n $(idea_pid) ]]; then print "LightJet is already running; quit it first"
 
 for r in $(seq 1 $RUNS); do
   print "== run $r"
-  start_line=$(( $(wc -l < "$LOG" 2>/dev/null || echo 0) + 1 ))
+  start_line=$(( $([[ -f $LOG ]] && wc -l < "$LOG" || echo 0) + 1 ))
   start_inode=$(log_inode)
   open -na "$APP" --args "$PROJ"
 
