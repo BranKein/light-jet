@@ -13,7 +13,7 @@
 | r0 | `lightjet-r0` | 기준점 | 제거 전. 브랜딩, 시작 시간 타이머, 기본 최대 힙 4096m |
 | r1 | `lightjet-r1` | 완료 (2026-11-28) | 학습, 키맵, 부가 도구 |
 | r2 | `lightjet-r2` | 완료 (2026-11-28) | Java 부가 도구 |
-| r3 | `lightjet-r3` | 할 일 | 빌드 도구 연동 (Gradle, Maven) |
+| r3 | `lightjet-r3` | 완료 (2026-11-28) | 빌드 도구 연동 (Gradle, Maven) |
 | r4 | `lightjet-r4` | 할 일 | 테스트 프레임워크 연동 |
 | r5 | `lightjet-r5` | 할 일 | Groovy, Properties |
 | r6 | `lightjet-r6` | 할 일 | Kotlin |
@@ -324,6 +324,18 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - 측정 중앙값: 시작 <초>, footprint <MB>, idle CPU <%> (앞 단계 대비 <차이>)
 - 메모: <예상 밖의 일, 다음 단계에 넘길 것>
 ```
+
+### r3 (2026-11-28, 커밋 8f969c725a2c)
+
+- 제거: `intellij.android.gradle.declarative.lang.ide`, `intellij.android.gradle.dsl`, `intellij.gradle.java.plugin`, `intellij.gradle.plugin`, `intellij.maven.plugin`, `intellij.repository.search`. Artifact resolver는 유지했습니다.
+- 의존성 검사: 누적 검사는 r1/r2 폴더만 missing, 필수 의존성 오류 없음. r3 단독 검사 OK.
+- 빌드: Bazel 성공, 설치 빌드 exit 0. 15:06:06경 시작, 로그 마지막 작업 15:09:44 (약 3분 38초). class version 검사 errors empty. DMG 717,681,891 bytes (r2 800,660,164, -82,978,273 bytes), 앱 2081 MiB (r2 2350, -269 MiB). DMG 생성 시각이 빌드 시작 이후임을 확인했습니다. 로그 `~/LightJet-builds/r3-installer.log`.
+- A: 폴더 비교에서 지정한 6개만 제거됨. `~/LightJet-builds/lightjet-r3-plugins.txt`.
+- B: ERROR 0 (r2 0), 플러그인 로딩 문제 없음, 번들 42개 (r2 48), Marketplace 3개 로드. 프로젝트 열기와 시작 시간 기록 확인. `~/LightJet-builds/lightjet-r3-idea.log`.
+- C: 로그에 Gradle/Maven 가져오기 알림·도구 창 관련 줄 없음. 유지 플러그인 로드 확인. 실패 항목 없음.
+  - 건너뜀: 프로젝트 뷰·탭·키맵, 파일 편집·색상(build.gradle/pom.xml 포함), 검색, Java 이동·Find Usages, Git UI, Terminal 위치, Markdown/Mermaid/PlantUML 미리보기, 테마·아이콘, GitHub 메뉴, 알림 화면과 Gradle/Maven 도구 창의 실제 부재. 앱 클릭·입력·메뉴 조작 금지로 확인하지 않았습니다.
+- D: r7 이후로 미룸 (사용자 결정). 진행 중인 측정 스크립트를 종료하고 부분 결과를 `~/LightJet-builds/measure-r3-skipped`로 보존했습니다. 중앙값으로 사용하지 않습니다. LightJet 종료 후 프로세스가 없음을 확인했습니다.
+- 메모: 새로운 문제 없음. 종료 요청 -128 후 앱이 종료되어 강제 종료는 필요하지 않았습니다.
 
 ### r2 (2026-11-28, 커밋 8f37be7c3e68)
 
