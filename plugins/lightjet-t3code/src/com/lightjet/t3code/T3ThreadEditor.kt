@@ -2,9 +2,6 @@ package com.lightjet.t3code
 
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.actionSystem.ActionUpdateThread
-import com.intellij.openapi.actionSystem.AnActionEvent
-import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -14,7 +11,6 @@ import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileTypes.ex.FakeFileType
 import com.intellij.openapi.fileEditor.FileEditorLocation
 import com.intellij.openapi.project.DumbAware
-import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.util.Key
@@ -103,6 +99,12 @@ internal class T3ThreadEditor(
     deliverMentions()
   }
 
+  fun reload() {
+    pageReady = false
+    pairing = false
+    scope.launch { loadThread() }
+  }
+
   private suspend fun loadThread() {
     when (val server = withContext(Dispatchers.IO) { T3Server.discover() }) {
       T3Server.State.NotInstalled -> showStatus(T3CodeBundle.message("status.not.installed"))
@@ -128,6 +130,11 @@ internal class T3ThreadEditor(
   }
 
   private fun showBrowser(url: String, baseUrl: URI) {
+    browser?.let {
+      it.cefBrowser.loadURL(url)
+      showStatus(null)
+      return
+    }
     val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = false }, ::pageLoaded)
     val view = setup.create(this, url, ::addMention)
     browserSetup = setup
@@ -178,34 +185,17 @@ internal class T3ThreadEditor(
   }
 }
 
-internal fun openThread(project: Project, thread: T3Thread) {
+internal fun openThread(project: Project, thread: T3Thread): T3ThreadVirtualFile {
   val manager = FileEditorManager.getInstance(project)
   val existing = manager.openFiles.filterIsInstance<T3ThreadVirtualFile>().firstOrNull { it.threadId == thread.threadId }
-  manager.openFile(existing ?: T3ThreadVirtualFile(thread.threadId, thread.title.ifBlank { T3CodeBundle.message("thread.default.title") }), true)
+  val file = existing ?: T3ThreadVirtualFile(thread.threadId, thread.title.ifBlank { T3CodeBundle.message("thread.default.title") })
+  manager.openFile(file, true)
+  return file
 }
 
 internal fun selectedT3ThreadEditor(project: Project): T3ThreadEditor? {
   val selected = project.getUserData(LAST_THREAD_EDITOR)
   return selected?.takeIf { it.isValid }
-}
-
-internal class OpenLatestT3ThreadAction : DumbAwareAction() {
-  override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
-
-  override fun update(e: AnActionEvent) {
-    e.presentation.isEnabled = e.project?.basePath != null
-  }
-
-  override fun actionPerformed(e: AnActionEvent) {
-    val project = e.project ?: return
-    val projectPath = project.basePath ?: return
-    ApplicationManager.getApplication().executeOnPooledThread {
-      val thread = T3Cli.threads(projectPath)?.firstOrNull { it.parentThreadId == null } ?: return@executeOnPooledThread
-      ApplicationManager.getApplication().invokeLater {
-        if (!project.isDisposed) openThread(project, thread)
-      }
-    }
-  }
 }
 
 private fun threadUrl(baseUrl: URI, environmentId: String, threadId: String): String =

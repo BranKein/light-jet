@@ -1,6 +1,5 @@
 package com.lightjet.t3code
 
-import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
@@ -8,50 +7,59 @@ import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.EDT
-import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.ui.MessageType
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.wm.ToolWindowManager
-import com.intellij.ui.jcef.JBCefApp
-import com.intellij.ui.jcef.JBCefBrowser
+import com.intellij.ui.AnimatedIcon
+import com.intellij.ui.ColoredListCellRenderer
+import com.intellij.ui.SimpleTextAttributes
+import com.intellij.ui.components.JBList
+import com.intellij.ui.components.JBScrollPane
+import com.intellij.util.text.DateFormatUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
 import java.awt.FlowLayout
-import java.awt.datatransfer.StringSelection
-import java.net.URI
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import javax.swing.DefaultListModel
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JLabel
+import javax.swing.JList
 import javax.swing.JPanel
+import javax.swing.KeyStroke
 import kotlin.time.Duration.Companion.seconds
 
 internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()), Disposable, UiDataProvider {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.EDT)
-  private val jcefSupported = JBCefApp.isSupported()
   private val body = JPanel(BorderLayout())
   private val status = JLabel()
   private val openButton = JButton(T3CodeBundle.message("button.open.app"))
+  private val threadModel = DefaultListModel<T3Thread>()
+  private val threadList = JBList(threadModel).apply {
+    cellRenderer = ThreadRenderer()
+    addMouseListener(object : MouseAdapter() {
+      override fun mouseClicked(event: MouseEvent) {
+        if (event.button == MouseEvent.BUTTON1 && event.clickCount == 1) openSelectedThread()
+      }
+    })
+    registerKeyboardAction({ openSelectedThread() }, KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED)
+  }
+  private val threadScrollPane = JBScrollPane(threadList)
   private var state: T3Server.State? = null
-  private var browser: JBCefBrowser? = null
-  private var browserSetup: T3CodeBrowser? = null
-  private var pageReady: Boolean? = null
-  private val pendingMentions = ArrayList<String>()
   private var operation: Job? = null
-  private var pairing = false
 
-  val canReload: Boolean get() = jcefSupported && operation?.isActive != true && !pairing
-  val canPair: Boolean get() = canReload && browser != null
+  val canReload: Boolean get() = operation?.isActive != true
+  val canPair: Boolean get() = state is T3Server.State.Ready
   val canOpenApp: Boolean get() = operation?.isActive != true && state != null && state != T3Server.State.NotInstalled
 
   init {
@@ -64,32 +72,34 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     add(status, BorderLayout.SOUTH)
     openButton.addActionListener { openApp() }
 
-    if (jcefSupported) reload()
-    else showStatus(T3CodeBundle.message("status.jcef.unavailable"))
+    reload()
+    scope.launch {
+      while (isActive) {
+        delay(10.seconds)
+        if (isShowing) reload()
+      }
+    }
   }
 
-  fun preferredFocusComponent(): JComponent? = browser?.component ?: openButton.takeIf { it.isShowing }
+  fun preferredFocusComponent(): JComponent = if (threadList.isShowing) threadList else openButton
 
   override fun uiDataSnapshot(sink: DataSink) {
     sink[DATA_KEY] = this
   }
 
   fun reload() {
-    val currentBrowser = browser
-    if (currentBrowser != null) {
-      showProjectStatus()
-      pageReady = null
-      currentBrowser.cefBrowser.reload()
-    }
-    else {
-      showStatus(T3CodeBundle.message("status.checking"))
-      operation = scope.launch { showState(discover()) }
+    if (!canReload) return
+    operation = scope.launch {
+      when (state) {
+        is T3Server.State.Ready -> refreshThreads()
+        else -> showState(discover())
+      }
     }
   }
 
   fun openApp() {
     if (!canOpenApp) return
-    val waitForServer = state == T3Server.State.NotRunning && jcefSupported
+    val waitForServer = state == T3Server.State.NotRunning
     if (waitForServer) showStatus(T3CodeBundle.message("status.starting"))
     operation = scope.launch {
       val launched = withContext(Dispatchers.IO) { T3Cli.openApp(project.basePath) }
@@ -112,42 +122,12 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   }
 
   fun pairAgain() {
-    val currentBrowser = browser ?: return
-    operation = scope.launch {
-      val pairingUrl = withContext(Dispatchers.IO) { T3Cli.pairingUrl() }
-      if (pairingUrl == null) {
-        showStatus(T3CodeBundle.message("status.pairing.failed"))
-      }
-      else {
-        pairing = true
-        pageReady = null
-        showStatus(T3CodeBundle.message("status.checking"))
-        // JBCefBrowser.loadURL logs the complete URL at debug level.
-        currentBrowser.cefBrowser.loadURL(pairingUrl)
-      }
-    }
+    if (state !is T3Server.State.Ready) return
+    com.intellij.ide.util.PropertiesComponent.getInstance().setValue(T3_CODE_PAIRED_PROPERTY, false)
+    selectedT3ThreadEditor(project)?.reload()
   }
 
-  fun addMention(text: String) {
-    pendingMentions.add(text)
-    deliverMentions()
-  }
-
-  private fun deliverMentions() {
-    if (pendingMentions.isEmpty()) return
-    if (jcefSupported && (state == null || state is T3Server.State.Ready && pageReady == null)) return
-    val mention = pendingMentions.joinToString(" ")
-    pendingMentions.clear()
-    if (pageReady != true || browserSetup?.dropMention(mention) != true) copyMention(mention)
-  }
-
-  private fun copyMention(text: String) {
-    CopyPasteManager.getInstance().setContents(StringSelection(text))
-    ToolWindowManager.getInstance(project)
-      .notifyByBalloon(T3_CODE_TOOL_WINDOW_ID, MessageType.INFO, T3CodeBundle.message("status.mention.copied"))
-  }
-
-  private suspend fun discover(): T3Server.State = runInterruptible(Dispatchers.IO) { T3Server.discover() }
+  private suspend fun discover(): T3Server.State = withContext(Dispatchers.IO) { T3Server.discover() }
 
   private suspend fun showState(newState: T3Server.State) {
     state = newState
@@ -160,66 +140,75 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
           val added = withContext(Dispatchers.IO) { T3Cli.addProject(projectPath) }
           project.putUserData(PROJECT_ADDED, added)
         }
-        val needsPairing = !PropertiesComponent.getInstance().isTrueValue(T3_CODE_PAIRED_PROPERTY)
-        val pairingUrl = if (needsPairing) withContext(Dispatchers.IO) { T3Cli.pairingUrl() } else null
-        pairing = pairingUrl != null
-        showBrowser(pairingUrl ?: newState.baseUrl.toString(), newState.baseUrl)
-        if (needsPairing && pairingUrl == null) showStatus(T3CodeBundle.message("status.pairing.failed"))
-        else showProjectStatus()
+        refreshThreads()
       }
     }
-    deliverMentions()
   }
 
-  private fun showBrowser(url: String, baseUrl: URI) {
-    val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = null }, ::pageLoaded)
-    val view = setup.create(this, url, ::addMention)
-    browserSetup = setup
-    browser = view
+  private suspend fun refreshThreads() {
+    val projectPath = project.basePath
+    if (projectPath == null) {
+      showStatus(T3CodeBundle.message("status.load.failed"))
+      return
+    }
+    val threads = withContext(Dispatchers.IO) { T3Cli.threads(projectPath) }
+    if (threads == null) {
+      showStatus(T3CodeBundle.message("status.threads.load.failed"))
+      return
+    }
+    showThreads(threads.filter { it.parentThreadId == null }.sortedWith(compareByDescending<T3Thread> { it.pinned }))
+  }
+
+  private fun showThreads(threads: List<T3Thread>) {
+    if (threads.isEmpty()) {
+      showStatus(T3CodeBundle.message("status.threads.empty"), offerLaunch = true)
+      return
+    }
+    val selectedThreadId = threadList.selectedValue?.threadId
+    threadModel.clear()
+    threads.forEach(threadModel::addElement)
+    threadList.selectedIndex = threads.indexOfFirst { it.threadId == selectedThreadId }.takeIf { it >= 0 } ?: 0
     body.removeAll()
-    body.add(view.component, BorderLayout.CENTER)
+    body.add(threadScrollPane, BorderLayout.CENTER)
     body.revalidate()
     body.repaint()
+    showProjectStatus()
   }
 
-  private fun pageLoaded(success: Boolean) {
-    pageReady = success
-    if (pairing) {
-      pairing = false
-      if (success) {
-        PropertiesComponent.getInstance().setValue(T3_CODE_PAIRED_PROPERTY, true)
-        showProjectStatus()
-      }
-      else {
-        showStatus(T3CodeBundle.message("status.pairing.failed"))
-      }
-    }
-    else if (!success) showStatus(T3CodeBundle.message("status.load.failed"))
-    deliverMentions()
+  private fun openSelectedThread() {
+    threadList.selectedValue?.let { openThread(project, it) }
   }
 
   private fun showProjectStatus() {
-    val failed = project.getUserData(PROJECT_ADDED) == false
-    showStatus(if (failed) T3CodeBundle.message("status.project.add.failed") else null)
+    status.text = if (project.getUserData(PROJECT_ADDED) == false) T3CodeBundle.message("status.project.add.failed") else null
+    status.isVisible = status.text != null
   }
 
   private fun showStatus(@Nls message: String?, offerLaunch: Boolean = false) {
     status.text = message
     status.isVisible = message != null
-    if (browser == null) {
-      body.removeAll()
-      if (offerLaunch) {
-        val buttons = JPanel(FlowLayout(FlowLayout.LEADING))
-        buttons.add(openButton)
-        body.add(buttons, BorderLayout.NORTH)
-      }
-      body.revalidate()
-      body.repaint()
+    body.removeAll()
+    if (offerLaunch) {
+      body.add(JPanel(FlowLayout(FlowLayout.LEADING)).apply { add(openButton) }, BorderLayout.NORTH)
     }
+    body.revalidate()
+    body.repaint()
   }
 
   override fun dispose() {
     scope.cancel()
+  }
+
+  private class ThreadRenderer : ColoredListCellRenderer<T3Thread>() {
+    override fun customizeCellRenderer(list: JList<out T3Thread>, value: T3Thread, index: Int, selected: Boolean, hasFocus: Boolean) {
+      icon = if (value.status == "running") AnimatedIcon.Default.INSTANCE else T3_CODE_ICON
+      append(value.title)
+      val detail = buildString {
+        append(value.status)
+        value.updatedAt?.let { append(" · ").append(DateFormatUtil.formatPrettyDateTime(it.toEpochMilli())) }
+      }
+      append("  $detail", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
+    }
   }
 
   companion object {

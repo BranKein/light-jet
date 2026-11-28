@@ -5,6 +5,9 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.ide.CopyPasteManager
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
@@ -21,6 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import org.cef.browser.CefFrame
 import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.File
 import java.io.IOException
@@ -58,10 +62,21 @@ internal class AddToT3CodeAction : DumbAwareAction() {
       it.addMention(mention)
       return
     }
-    val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(T3_CODE_TOOL_WINDOW_ID) ?: return
-    toolWindow.activate {
-      val panel = toolWindow.contentManager.selectedContent?.component as? T3CodePanel
-      panel?.addMention(mention)
+    val projectPath = project.basePath ?: return
+    ApplicationManager.getApplication().executeOnPooledThread {
+      val thread = T3Cli.threads(projectPath)?.firstOrNull { it.parentThreadId == null }
+      ApplicationManager.getApplication().invokeLater {
+        if (project.isDisposed) return@invokeLater
+        if (thread != null) {
+          val file = openThread(project, thread)
+          FileEditorManager.getInstance(project).getEditors(file).filterIsInstance<T3ThreadEditor>().firstOrNull()?.addMention(mention)
+        }
+        else {
+          CopyPasteManager.getInstance().setContents(StringSelection(mention))
+          ToolWindowManager.getInstance(project)
+            .notifyByBalloon(T3_CODE_TOOL_WINDOW_ID, com.intellij.openapi.ui.MessageType.INFO, T3CodeBundle.message("status.mention.copied"))
+        }
+      }
     }
   }
 
