@@ -49,6 +49,21 @@ private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   "intellij.javaFX.community",
 )
 
+// LightJet: plugin folders that have class version rules in CE_CLASS_VERSIONS.
+// The build fails on a rule that matches no file, so the rules of excluded plugins are dropped.
+private val LIGHTJET_CLASS_VERSION_RULE_DIRS: Map<String, String> = mapOf(
+  "intellij.java.coverage" to "java-coverage",
+  "intellij.junit" to "junit",
+  "intellij.gradle.plugin" to "gradle-plugin",
+  "intellij.maven.plugin" to "maven-plugin",
+  "intellij.groovy" to "Groovy",
+)
+
+private fun lightJetClassVersions(): Map<String, String> {
+  val removedDirs = LIGHTJET_EXCLUDED_PLUGINS.mapNotNull { LIGHTJET_CLASS_VERSION_RULE_DIRS[it] }
+  return CE_CLASS_VERSIONS.filterKeys { path -> removedDirs.none { path.startsWith("plugins/$it/") } }
+}
+
 internal suspend fun createCommunityBuildContext(
   options: BuildOptions,
   projectHome: Path = COMMUNITY_ROOT.communityRoot,
@@ -131,7 +146,7 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
       JewelMavenArtifacts.validate(context, artifacts)
     }
 
-    versionCheckerConfig = CE_CLASS_VERSIONS
+    versionCheckerConfig = lightJetClassVersions()
     baseDownloadUrl = "https://download.jetbrains.com/idea/"
     buildDocAuthoringAssets = true
 
