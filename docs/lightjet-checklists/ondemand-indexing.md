@@ -6,7 +6,7 @@
 
 ## 먼저
 
-- [ ] LightJet > About LightJet에서 빌드 날짜가 **2026-11-29 01:45 (KST)** 인지 확인합니다. 다르면 다른 LightJet 복사본이 열린 것이니 여기서 멈추고 알려 주세요.
+- [ ] LightJet > About LightJet에서 빌드 날짜가 **2026-11-29 01:52 (KST)** 인지 확인합니다. 다르면 다른 LightJet 복사본이 열린 것이니 여기서 멈추고 알려 주세요.
 
 ## 열자마자 (인덱싱 일시정지)
 
@@ -19,7 +19,7 @@
   - Cmd+Shift+F(Find in Files)로 글자를 찾습니다.
   - Git 도구 창(커밋, 변경 목록)을 엽니다. "Unversioned files are not available during file scanning" 대신 새 파일(Unversioned Files)이 보이는지 확인합니다.
   - 같은 커밋 트리의 체크박스가 원래 IntelliJ 모양(둥근 모서리, 체크 표시)인지 확인합니다.
-  - JDK가 설정되지 않은 프로젝트에서 .java 파일을 엽니다. 위쪽에 "Project JDK is not defined" 배너가 없고, `String`·`List`·`System` 등에 빨간 밑줄과 오른쪽 빨간 표시가 없는지 확인합니다. (인덱싱이 끝난 뒤에 봐 주세요.)
+  - JDK가 설정되지 않은 프로젝트에서 .java 파일을 엽니다. 위쪽에 "Project JDK is not defined" 배너가 없고, `String`·`List`·`System` 등에 빨간 밑줄과 오른쪽 빨간 표시가 없는지 확인합니다. (인덱싱이 멈춘 상태와 끝난 뒤 둘 다 봐 주세요.)
   - 같은 파일에 `int x = ;` 처럼 문법 오류를 넣으면 그 줄에만 빨간 표시가 나오는지 확인합니다.
   - 에디터 오른쪽 위에 "Analyzing..." 글자가 보이지 않는지 확인합니다.
 - [ ] 일시정지된 동안 오른쪽 아래 진행 막대가 멈춰 있는지(움직이지 않는지) 확인합니다.
