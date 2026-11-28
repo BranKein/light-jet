@@ -68,8 +68,8 @@ JetBrains에서 배포하는 설치본은 구성이 다를 수 있습니다.
 - [ ] **Groovy scripting** (`intellij.groovy.scripting`). Groovy 스크립트 파일을 지원합니다. **제거**
 - [ ] **Groovy** (`intellij.groovy`). Groovy 문법 강조, 자동완성, 코드 분석을 제공합니다. **제거**
 - [ ] **Groovy live templates** (`intellij.groovy.live.templates`). 짧은 키워드를 Groovy 코드 조각으로 펼쳐 줍니다. **제거**
-- [ ] **JUnit** (`intellij.junit`). JUnit 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거**
-- [ ] **TestNG** (`intellij.testng`). TestNG 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거**
+- [ ] **JUnit** (`intellij.junit`). JUnit 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거** (r4에서 제거)
+- [ ] **TestNG** (`intellij.testng`). TestNG 테스트로 이동하거나 IDE에서 실행할 수 있게 합니다. **제거** (r4에서 제거)
 - [ ] **Java internationalization** (`intellij.java.i18n`). Java 코드의 문자열을 번역용 리소스 번들로 추출하는 작업을 돕습니다. **제거** (r2에서 제거)
 - [ ] **Bytecode Viewer** (`intellij.java.byteCodeViewer`). 컴파일된 클래스의 JVM 바이트코드를 보여 줍니다. **제거** (r2에서 제거)
 - [ ] **Java Coverage** (`intellij.java.coverage`). 테스트나 커버리지 실행 중 어떤 Java 코드가 실행됐는지 보여 줍니다. **제거** (r2에서 제거)

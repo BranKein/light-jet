@@ -49,6 +49,12 @@ To try another value without rebuilding, create a user vmoptions file that overr
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
 
+## r4: test framework integration (2026-11-28)
+
+측정은 r7 이후로 미룸 (사용자 결정). 측정 스크립트는 실행하지 않았습니다.
+DMG 715,859,110 bytes (r3 대비 -1,822,781 bytes), 앱 2075 MiB (r3 대비 -6 MiB).
+실행 로그 검증은 통과했으며 성능 중앙값으로 사용하지 않습니다.
+
 ## r3: build tool integration (2026-11-28)
 
 Performance measurement was deferred until after r7 by the user's decision. The running script was stopped; partial output is preserved at `~/LightJet-builds/measure-r3-skipped` and is not used for comparison.
