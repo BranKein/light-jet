@@ -305,6 +305,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - **content-module 의존성 누락 (r6).** 의존성 스크립트는 다른 플러그인의 content-module 의존성을 놓칩니다. Artifact resolver 제거 후 설치 빌드가 `EssentialPluginMissingException: Missing essential plugins: com.intellij.java, com.intellij.java.ide`로 실패했습니다. Java의 `intellij.java.ui`가 resolver를 요구하므로 제거를 revert하고 유지했습니다. 설치 빌드의 essential-plugin 검사가 이를 발견했습니다.
   - r7에서 같은 일이 다시 생겼습니다. TODO 제거 후 `Plugin 'Java' (com.intellij.java) has dependency on 'intellij.platform.todo.backend' which is not installed`로 실패했습니다. 오류에는 첫 번째 누락만 나오므로, 소스에서 Java의 필수 content module(`java/plugin/resources/META-INF/plugin.xml`)과 그 `<dependencies>`를 확인해 Structural Search도 함께 되돌렸습니다. 플랫폼 플러그인을 빼기 전에는 `./tools/rg.cmd '<module name="<모듈>' --glob '*.xml'`로 누가 필수로 쓰는지 먼저 찾으세요.
 
+- **옛 태그의 측정 스크립트 (r7 측정).** r0을 태그에서 다시 빌드해 측정할 때 그 체크아웃의 옛 `docs/lightjet-measure.sh`를 쓰면 idea.log 롤오버를 따라가지 못해 "no startup notification"으로 멈춥니다. 측정 스크립트는 항상 `git show lightjet-dev:docs/lightjet-measure.sh`로 꺼낸 최신본을 쓰세요.
 - **긴 명령 완료 기록 (r4).** 긴 명령은 완료까지 기다리고 시작 시각과 종료 코드를 기록한 뒤 다음 작업으로 넘어갑니다.
 - **ProjectStoreFactory 설치 로그 (r1–r4).** 설치 로그에 항상 `InstanceNotOverridableException` 4줄이 있으며, 앞 단계에도 나타나는 무해한 기록입니다.
 
@@ -349,7 +350,7 @@ docs/lightjet-measure.sh 6 ~/LightJet-builds/measure-rN
 - C: 실행 로그에 serviceView, structuralSearch, todo 관련 예외 없음. 테스트 파일 추가 없음.
 - 두 번째 전체 스캔은 남음: `2026-11-28 17:03:00,758` UnindexedFilesScanner `Started scanning for indexing of [yometeku]. Reason: File type change: added - null, removed - null`.
 - 건너뜀: UI 확인은 `docs/lightjet-checklists/r7.md`로 넘김(측정 뒤 작성).
-- D: 다음 측정 라운드에서 r0과 함께 측정.
+- D: r0(태그에서 다시 빌드)과 함께 측정. 중앙값 r0 → r7: 시작 5.664 → 5.811 s (+2.6%, 편차 안), footprint 1,850 → 1,271 MB (-31.3%), idle CPU 4.58 → 4.10% (-10.5%). `docs/lightjet-measurements.md` 참고.
 - 메모: r7의 마지막 단계(설치 이후)는 Codex가 설치 빌드 후 멈춰 Claude가 이어서 했습니다.
 
 ### r6 (2026-11-28, 커밋 2da6bd568904)

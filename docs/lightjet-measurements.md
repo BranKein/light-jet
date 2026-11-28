@@ -49,11 +49,22 @@ To try another value without rebuilding, create a user vmoptions file that overr
 Copy the build's `bin/idea.vmoptions` into it and change `-Xmx`. Delete the file to go back to the default.
 Check the `max_heap_mb` column of the results to confirm which value was in effect.
 
-## r7: platform extra tools (2026-11-28)
+## r7 vs r0: after all removal stages (2026-11-28)
 
-측정은 바로 다음 측정 라운드에서 합니다 (r7과 다시 빌드한 r0, 둘 다 `-Xmx4096m`).
-DMG 549,346,268 bytes (r6 대비 -661,506 bytes), 앱 1644 MiB (r6 대비 -3 MiB).
-실행 로그 검증은 통과했으며 성능 중앙값으로 사용하지 않습니다.
+- Builds: r7 = `lightjet-r7` (33 bundled plugins), r0 = rebuilt from tag `lightjet-r0` on 2026-11-28 (installer exit 0, same 62 plugin folders as the earlier r0 list). DMG r0 832,866,995 bytes, app 2471 MiB; r7 549,346,268 bytes, 1644 MiB.
+- Max heap 4096 MB in every run (default `-Xmx4096m`, checked with `jcmd`). Same script (`docs/lightjet-measure.sh` from `lightjet-dev`), project `~/IdeaProjects/yometeku`, 3 Marketplace plugins. No settings changed.
+- Conditions: the user quit every app except T3 Code. Background helpers (JetBrains Toolbox, Headroom, Karabiner, Logi Options+) were still running.
+- Output: `~/LightJet-builds/measure-r7` (21:02–21:16) and `~/LightJet-builds/measure-r0` (21:28–21:42). Every run log has ERROR 0 and no plugin loading problems.
+- The first r0 attempt (`~/LightJet-builds/measure-r0-failed`) stopped at run 2 with "no startup notification": it used the older measure script from the r0 checkout, which does not follow the idea.log roll-over. The IDE had started (6.967 s). Not used.
+- Medians of runs 2–6:
+
+| Stage | Startup time | JVM → project open | Footprint | RSS | Heap used / committed | Idle CPU |
+| --- | --- | --- | --- | --- | --- | --- |
+| r0 | 5.664 s | 1.587 s | 1,850 MB | 2,195 MB | 523 / 1,204 MB | 4.58% |
+| r7 | 5.811 s | 1.757 s | 1,271 MB | 1,597 MB | 537 / 792 MB | 4.10% |
+| change | +2.6% | +10.7% | -31.3% | -27.2% | +2.7% / -34.2% | -10.5% |
+
+- Reading: memory dropped by about a third (footprint -579 MB, committed heap -412 MB) and idle CPU by about 10%. Startup time did not improve; the difference is inside the run-to-run spread (r0 runs 2–6: 5.52–6.73 s, r7: 5.55–5.97 s). The second full scan (`File type change`) still runs on every start and is the next lead for startup time.
 
 ## r6: Kotlin (2026-11-28)
 
