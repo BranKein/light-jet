@@ -27,6 +27,8 @@ jvm_library(
         "//platform/ide-core",
         "//platform/util:util-ui",
         "@lib//:kotlinx-coroutines-core",
+        "//platform/indexing-api:indexing",
+        "//platform/core-impl",
     ],
 )
 
@@ -47,6 +49,8 @@ jvm_library(
         "//platform/core-api:core_test_lib",
         "//platform/ide-core:ide-core_test_lib",
         "//platform/util:util-ui_test_lib",
+        "//platform/indexing-api:indexing_test_lib",
+        "//platform/core-impl:core-impl_test_lib",
     ],
 )
 ### auto-generated section `build intellij.idea.customization.base` end
