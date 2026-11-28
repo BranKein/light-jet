@@ -12,8 +12,8 @@ APP=${LIGHTJET_APP:-/Applications/LightJet.app}
 PROJ=${LIGHTJET_PROJECT:-$HOME/IdeaProjects/yometeku}
 LOG=$HOME/Library/Logs/JetBrains/IdeaIC2026.2/idea.log
 JCMD=$APP/Contents/jbr/Contents/Home/bin/jcmd
-SETTLE=60     # seconds to wait after the startup notification
-SAMPLE=60     # seconds of idle CPU sampling
+SETTLE=${LIGHTJET_SETTLE:-60}  # seconds to wait after the startup notification
+SAMPLE=${LIGHTJET_SAMPLE:-60}  # seconds of idle CPU sampling (quick check: LIGHTJET_SETTLE=10 LIGHTJET_SAMPLE=5)
 TIMEOUT=180   # seconds to wait for the startup notification
 mkdir -p "$OUT"
 RES=$OUT/results.tsv
