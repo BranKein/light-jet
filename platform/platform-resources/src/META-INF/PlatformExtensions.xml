@@ -2202,8 +2202,7 @@ The refresh itself is toggled by (Preferences | Appearance &amp; Behavior | Syst
               topic="com.intellij.openapi.application.ApplicationActivationListener"/>
     <listener class="com.intellij.ide.plugins.PluginInitializationErrorStartupReporter"
               topic="com.intellij.ide.AppLifecycleListener"/>
-    <listener class="com.intellij.openapi.updateSettings.impl.UpdateCheckerService$MyAppLifecycleListener"
-              topic="com.intellij.ide.AppLifecycleListener"/>
+    <!-- LightJet: no automatic IDE or plugin update check (no Marketplace request, no machine ID sent at startup) -->
     <listener class="com.intellij.openapi.updateSettings.impl.PluginAutoUpdateService$PluginAutoUpdateAppLifecycleListener"
               topic="com.intellij.ide.AppLifecycleListener"/>
     <listener class="com.intellij.ide.actions.CreateLauncherScriptAction$ObsoleteScriptLookupTask"
