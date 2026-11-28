@@ -13,6 +13,7 @@ import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorKind
 import com.intellij.openapi.editor.RangeMarker
+import com.intellij.openapi.editor.colors.CodeInsightColors
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.ex.MarkupModelEx
 import com.intellij.openapi.editor.ex.RangeHighlighterEx
@@ -132,7 +133,11 @@ open class HighlightingNecromancer(
     // it may lead to incorrect color of highlighters on startup
     recipe.highlighterReady()
 
-    val spawned = spawnZombie(markupModel, recipe, limbs)
+    // LightJet: errors saved in an earlier session may be stale, and while on-demand indexing waits nothing re-runs to clear them.
+    // Restore colors only; real errors come back when analysis runs.
+    val spawned = spawnZombie(markupModel, recipe, limbs.filter {
+      it.textAttributesKey != CodeInsightColors.ERRORS_ATTRIBUTES && it.textAttributesKey != CodeInsightColors.WRONG_REFERENCES_ATTRIBUTES
+    })
     zombieStatusMap.put(recipe.fileId, if (spawned == 0) Status.NO_ZOMBIE else Status.SPAWNED)
     logFusStatistic(recipe.file, MarkupGraveEvent.RESTORED, spawned)
     if (spawned != 0) {
