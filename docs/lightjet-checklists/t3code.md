@@ -6,10 +6,17 @@ Dev는 설정·캐시·로그 폴더가 따로라서(`LightJetDev2026.2`), 처�
 
 ## 먼저
 
-- [ ] LightJet Dev > About에서 빌드 날짜가 **2026-11-29 03:31 (KST)** 인지 확인합니다. 다르면 여기서 멈추고 알려 주세요.
+- [ ] LightJet Dev > About에서 빌드 날짜가 **2026-11-29 03:40–03:51 (KST)** 사이인지 확인합니다 (03:31이면 예전 빌드입니다). 다르면 여기서 멈추고 알려 주세요.
 - 참고: Dev를 처음 켜면 새 프로필이라 Import settings 화면이 뜹니다. 한 번 눌러 넘기면 다음부터는 안 뜹니다.
 - [ ] 평소 LightJet과 LightJet Dev를 동시에 켤 수 있는지, Dock에 아이콘이 두 개 뜨는지 확인합니다.
 - [ ] Dev를 껐다 켜도 평소 LightJet 창이 꺼지지 않는지 확인합니다.
+
+## 새 아이콘과 스플래시
+
+- [ ] Dock과 Finder의 LightJet Dev 아이콘이 분홍·보라 그라데이션 테두리, 검은 사각형, 흰 LJ와 밑줄, 위를 향한 로켓으로 보입니다. (평소 LightJet.app 아이콘은 아직 예전 그대로입니다)
+- [ ] Dev를 켤 때 흰 바탕 스플래시에 새 아이콘, 큰 "LightJet" 글자, "Version 2026.2", 아래쪽 "A light editor built on the IntelliJ Platform"이 보입니다.
+- [ ] About 창과 Welcome 화면의 아이콘도 새 아이콘입니다.
+- [ ] 아이콘이 예전 것으로 보이면 Dock에서 Dev를 뺐다가 다시 넣어 보고, 그래도 예전 것이면 알려 주세요 (macOS 아이콘 캐시 때문일 수 있습니다).
 
 ## T3 Code 패널
 
