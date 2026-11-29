@@ -8,10 +8,12 @@ import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.ColoredListCellRenderer
+import com.intellij.ui.PopupHandler
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
@@ -31,9 +33,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.intellij.ui.scale.JBUIScale
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
+import java.awt.Component
 import java.awt.FlowLayout
 import java.awt.Insets
 import java.awt.Point
+import java.awt.event.ActionListener
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.nio.file.Files
@@ -46,7 +50,9 @@ import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JList
+import javax.swing.JMenuItem
 import javax.swing.JPanel
+import javax.swing.JPopupMenu
 import javax.swing.KeyStroke
 import kotlin.time.Duration.Companion.seconds
 
@@ -73,6 +79,19 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
         if (event.clickCount == expected) activate(row)
       }
     })
+    addMouseListener(object : PopupHandler() {
+      override fun invokePopup(comp: Component, x: Int, y: Int) {
+        showThreadMenu(this@apply, locationToIndex(Point(x, y)), x, y)
+      }
+    })
+    val showSelectedMenu = ActionListener {
+      val index = selectedIndex.takeIf { it >= 0 } ?: return@ActionListener
+      val bounds = getCellBounds(index, index) ?: return@ActionListener
+      scrollRectToVisible(bounds)
+      showThreadMenu(this, index, bounds.x, bounds.y + bounds.height)
+    }
+    registerKeyboardAction(showSelectedMenu, KeyStroke.getKeyStroke("CONTEXT_MENU"), WHEN_FOCUSED)
+    registerKeyboardAction(showSelectedMenu, KeyStroke.getKeyStroke("shift F10"), WHEN_FOCUSED)
     registerKeyboardAction({ selectedValue?.let(::activate) }, KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED)
   }
   private var groups: List<ThreadGroup> = emptyList()
@@ -150,7 +169,13 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   fun pairAgain() {
     if (state !is T3Server.State.Ready) return
-    selectedT3ThreadEditor(project)?.reload(pairAgain = true)
+    val selected = FileEditorManager.getInstance(project).selectedEditor as? T3ThreadEditor
+    val editor = selected?.takeIf { it.isSettings } ?: selectedT3ThreadEditor(project)
+    editor?.reload(pairAgain = true)
+  }
+
+  fun openSettings() {
+    openT3Settings(project)
   }
 
   private suspend fun discover(): T3Server.State = withContext(Dispatchers.IO) { T3Server.discover() }
@@ -259,6 +284,28 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
         if (!collapsedGroups.add(row.key)) collapsedGroups.remove(row.key)
         fillRows()
       }
+    }
+  }
+
+  private fun showThreadMenu(list: JList<Row>, index: Int, x: Int, y: Int) {
+    if (index < 0) return
+    val thread = (list.model.getElementAt(index) as? ThreadRow)?.thread ?: return
+    list.selectedIndex = index
+    val label = if (thread.settled) T3CodeBundle.message("thread.unsettle") else T3CodeBundle.message("thread.settle")
+    val item = JMenuItem(label)
+    item.addActionListener {
+      val file = openThread(project, thread)
+      val editor = FileEditorManager.getInstance(project).getSelectedEditor(file) as? T3ThreadEditor
+      editor?.settle {
+        scope.launch {
+          operation?.join()
+          reload()
+        }
+      }
+    }
+    JPopupMenu().apply {
+      add(item)
+      show(list, x, y)
     }
   }
 

@@ -52,3 +52,8 @@ internal class OpenT3CodeAppAction : T3CodeToolbarAction() {
   override fun isEnabled(panel: T3CodePanel): Boolean = panel.canOpenApp
   override fun perform(panel: T3CodePanel) = panel.openApp()
 }
+
+internal class OpenT3SettingsAction : T3CodeToolbarAction() {
+  override fun isEnabled(panel: T3CodePanel): Boolean = panel.canPair
+  override fun perform(panel: T3CodePanel) = panel.openSettings()
+}
