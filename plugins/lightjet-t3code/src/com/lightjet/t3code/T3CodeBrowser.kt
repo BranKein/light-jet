@@ -8,8 +8,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
+import org.cef.callback.CefMediaAccessCallback
+import org.cef.callback.CefMediaAccessCallback.MediaPermissionFlags
 import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
+import org.cef.handler.CefPermissionHandler
 import org.cef.network.CefRequest
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
@@ -61,6 +64,20 @@ internal class T3CodeBrowser(
         if (frame.isMain && errorCode != CefLoadHandler.ErrorCode.ERR_ABORTED) scope.launch { pageLoaded(false) }
       }
     })
+    // Voice input in T3 needs the microphone. Grant audio capture only to the T3 page itself.
+    view.jbCefClient.addPermissionHandler(object : CefPermissionHandler {
+      override fun onRequestMediaAccessPermission(
+        browser: CefBrowser,
+        frame: CefFrame,
+        requestingUrl: String,
+        requestedPermissions: Int,
+        callback: CefMediaAccessCallback,
+      ): Boolean {
+        if (!isT3Origin(requestingUrl)) return false
+        callback.Continue(requestedPermissions and MediaPermissionFlags.DEVICE_AUDIO_CAPTURE)
+        return true
+      }
+    }, view.cefBrowser)
     view.cefBrowser.uiComponent.addFocusListener(object : FocusAdapter() {
       override fun focusLost(e: FocusEvent) {
         val now = System.nanoTime()
@@ -71,6 +88,11 @@ internal class T3CodeBrowser(
       }
     })
     return view
+  }
+
+  private fun isT3Origin(url: String): Boolean {
+    val uri = runCatching { URI(url) }.getOrNull() ?: return false
+    return uri.scheme == baseUrl.scheme && uri.host == baseUrl.host && uri.port == baseUrl.port
   }
 
   companion object {
