@@ -29,6 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
 import java.awt.FlowLayout
+import java.awt.Point
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.DefaultListModel
@@ -46,14 +47,21 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   private val status = JLabel()
   private val openButton = JButton(T3CodeBundle.message("button.open.app"))
   private val threadModel = DefaultListModel<Row>()
-  private val threadList = JBList(threadModel).apply {
+  private val threadList = object : JBList<Row>(threadModel) {
+    // JList maps a point below the last row to that row, so a click on empty space would select and open it.
+    override fun locationToIndex(location: Point): Int {
+      val index = super.locationToIndex(location)
+      return if (index >= 0 && getCellBounds(index, index)?.contains(location) == true) index else -1
+    }
+  }.apply {
     cellRenderer = ThreadRenderer()
     addMouseListener(object : MouseAdapter() {
       override fun mouseClicked(event: MouseEvent) {
-        if (event.button != MouseEvent.BUTTON1 || event.clickCount != 1) return
-        // Clicks below the last row must not open it.
-        val index = locationToIndex(event.point)
-        if (index >= 0 && getCellBounds(index, index)?.contains(event.point) == true) activate(model.getElementAt(index))
+        if (event.button != MouseEvent.BUTTON1) return
+        val row = locationToIndex(event.point).takeIf { it >= 0 }?.let(model::getElementAt) ?: return
+        // Threads open on double-click like files in the Project view; the Settled header toggles on a single click.
+        val expected = if (row is SettledHeader) 1 else 2
+        if (event.clickCount == expected) activate(row)
       }
     })
     registerKeyboardAction({ selectedValue?.let(::activate) }, KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED)
