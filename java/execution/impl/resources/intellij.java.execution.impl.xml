@@ -59,11 +59,8 @@
     <externalSystem.runConfigurationImporter implementation="com.intellij.execution.application.JavaApplicationRunConfigurationImporter"/>
     <externalSystem.runConfigurationImporter implementation="com.intellij.execution.remote.JavaRemoteDebugRunConfigurationImporter"/>
     <externalSystem.runConfigurationImporter implementation="com.intellij.execution.jar.JarApplicationRunConfigurationImporter"/>
-    <runLineMarkerContributor language="JVM"
-                              order="before applicationRunLineMarkerProvider"
-                              implementationClass="com.intellij.execution.application.JvmApplicationRunLineMarkerContributor"/>
-    <runLineMarkerContributor language="JAVA" id="applicationRunLineMarkerProvider"
-                              implementationClass="com.intellij.execution.application.ApplicationRunLineMarkerProvider"/>
+    <!-- LightJet: removed runLineMarkerContributor JvmApplicationRunLineMarkerContributor -->
+    <!-- LightJet: removed runLineMarkerContributor applicationRunLineMarkerProvider -->
     <completion.contributor language="TEXT" implementationClass="com.intellij.execution.ui.VmOptionsCompletionContributor"
                             order="first" id="VmOptionsCompletionContributor"/>
     <applicationService serviceInterface="com.intellij.execution.vmOptions.VMOptionsService"
@@ -82,7 +79,7 @@
     <threadDumpProvider implementation="com.intellij.execution.impl.JstackThreadDumpProvider"/>
     <threadDumpProvider implementation="com.intellij.execution.impl.AttachAPIThreadDumpProvider" order="last"/>
     <applicationSettings service="com.intellij.execution.filters.StackTraceFoldingSettings"/>
-    <postStartupActivity implementation="com.intellij.execution.testDiscovery.TestDiscoveryIndex$MyPostStartUpActivity"/>
+    <!-- LightJet: removed postStartupActivity TestDiscoveryIndex$MyPostStartUpActivity -->
     <vcs.changeListDecorator implementation="com.intellij.execution.testDiscovery.AffectedTestsInChangeListPainter"/>
     <projectService serviceImplementation="com.intellij.execution.testDiscovery.JavaAutoRunManager"/>
     <runConfigurationExtension implementation="com.intellij.execution.testDiscovery.TestDiscoveryExtension"/>

@@ -7,7 +7,7 @@
   <!-- endregion -->
 
   <extensions defaultExtensionNs="com.intellij">
-    <postStartupActivity implementation="com.intellij.openapi.updateSettings.impl.JcefWhatsNewProjectActivity" order="last"/>
+    <!-- LightJet: removed postStartupActivity JcefWhatsNewProjectActivity -->
     <fileEditorProvider id="html-editor" implementation="com.intellij.openapi.fileEditor.impl.JcefHtmlEditorProvider"/>
     <fileEditorProvider implementation="com.intellij.ide.browsers.actions.WebPreviewEditorProvider"/>
     <aboutPopupDescriptionProvider implementation="com.intellij.platform.ide.impl.jcef.JcefAboutPopupDescriptionProvider"/>

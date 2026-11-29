@@ -78,7 +78,7 @@
                          bundle="messages.ExecutionBundle"
                          key="configurable.ProjectStartupConfigurable.display.name"
                          id="preferences.startup.tasks" nonDefaultProject="true"/>
-    <postStartupActivity implementation="com.intellij.execution.startup.ProjectStartupRunner"/>
+    <!-- LightJet: removed postStartupActivity ProjectStartupRunner -->
     <notificationGroup id="Project Startup Tasks Messages" displayType="NONE" bundle="messages.ExecutionBundle"
                        key="notification.group.startup.task"/>
 

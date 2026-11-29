@@ -158,7 +158,7 @@
     <applicationService serviceInterface="com.intellij.diagnostic.EditMemorySettingsService" open="true"
                         serviceImplementation="com.intellij.diagnostic.EditMemorySettingsServiceImpl" preload="true"/>
 
-    <backgroundPostStartupActivity implementation="com.intellij.diagnostic.IdeHeartbeatEventReporter"/>
+    <!-- LightJet: removed backgroundPostStartupActivity IdeHeartbeatEventReporter -->
 
     <backgroundPostStartupActivity implementation="com.intellij.featureStatistics.InternalFlagDetection"/>
 
@@ -706,8 +706,7 @@ The refresh itself is toggled by (Preferences | Appearance &amp; Behavior | Syst
                        order="after ProjectsWelcomeTab"/>
     <welcomeTabFactory id="PluginsWelcomeTab" implementation="com.intellij.openapi.wm.impl.welcomeScreen.PluginsTabFactory"
                        order="after CustomizeWelcomeTab"/>
-    <welcomeTabFactory id="LearnIdeWelcomeTab" implementation="com.intellij.openapi.wm.impl.welcomeScreen.LearnIdeTabFactory"
-                       order="after PluginsWelcomeTab"/>
+    <!-- LightJet: removed welcomeTabFactory LearnIdeTabFactory -->
     <welcomeScreenCustomization id="defaultCustomization"
                                 implementation="com.intellij.openapi.wm.impl.welcomeScreen.WelcomeScreenDefaultCustomization"/>
 
@@ -1226,8 +1225,8 @@ The refresh itself is toggled by (Preferences | Appearance &amp; Behavior | Syst
     <search.topHitProvider implementation="com.intellij.ide.ui.OptionsTopHitProvider$ProjectLevelProvidersAdapter"/>
 
     <postStartupActivity implementation="com.intellij.ide.ui.localization.statistics.StartupStatisticsListener"/>
-    <postStartupActivity implementation="com.intellij.ide.actions.PowerSaveModeNotifier"/>
-    <postStartupActivity implementation="com.intellij.ide.actions.EssentialHighlightingNotifier"/>
+    <!-- LightJet: removed postStartupActivity PowerSaveModeNotifier -->
+    <!-- LightJet: removed postStartupActivity EssentialHighlightingNotifier -->
     <postStartupActivity implementation="com.intellij.xml.breadcrumbs.BreadcrumbsInitializingActivity"/>
 
     <applicationConfigurable parentId="preferences.editor" id="editor.breadcrumbs"
@@ -1375,7 +1374,7 @@ The refresh itself is toggled by (Preferences | Appearance &amp; Behavior | Syst
                  defaultValue=""/>
     <registryKey key="runtime.chooser.pretend.major" description="Makes Runtime Chooser show JBRs from previous releases" defaultValue=""/>
 
-    <backgroundPostStartupActivity implementation="com.intellij.openapi.projectRoots.impl.jdkDownloader.JdkUpdaterStartup"/>
+    <!-- LightJet: removed backgroundPostStartupActivity JdkUpdaterStartup -->
     <settingsEntryPointActionProvider
       implementation="com.intellij.openapi.projectRoots.impl.jdkDownloader.JdkSettingsActionRegistryActionProvider"/>
 
@@ -1723,7 +1722,7 @@ The refresh itself is toggled by (Preferences | Appearance &amp; Behavior | Syst
 
     <editorFactoryListener implementation="com.intellij.codeInsight.editorActions.ReaderModeEditorFactoryListener"/>
     <readerModeMatcher implementation="com.intellij.diff.actions.DiffReaderModeMatcher"/>
-    <backgroundPostStartupActivity implementation="com.intellij.ide.plugins.LanguagePluginDetectionStartupActivity"/>
+    <!-- LightJet: removed backgroundPostStartupActivity LanguagePluginDetectionStartupActivity -->
     <notificationGroup id="Language Plugins Notifications" displayType="BALLOON" bundle="messages.IdeBundle"
                        key="notification.group.language.plugin"/>
 

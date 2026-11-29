@@ -61,17 +61,17 @@
     <feedback.idleFeedbackSurvey implementation="com.intellij.platform.feedback.demo.DemoExternalFeedbackSurvey"/>
 
     <feedback.idleFeedbackSurvey implementation="com.intellij.platform.feedback.csat.CsatFeedbackSurvey"/>
-    <backgroundPostStartupActivity implementation="com.intellij.platform.feedback.csat.CsatNewUserTracker"/>
+    <!-- LightJet: removed backgroundPostStartupActivity CsatNewUserTracker -->
 
     <feedback.idleFeedbackSurvey implementation="com.intellij.platform.feedback.editor.smoothcaret.SmoothCaretFeedbackSurvey"/>
-    <backgroundPostStartupActivity implementation="com.intellij.platform.feedback.editor.smoothcaret.SmoothCaretFirstRunActivity"/>
+    <!-- LightJet: removed backgroundPostStartupActivity SmoothCaretFirstRunActivity -->
     <applicationService serviceImplementation="com.intellij.platform.feedback.editor.smoothcaret.SmoothCaretUsageLocalStorage"/>
 
     <feedback.idleFeedbackSurvey implementation="com.intellij.platform.feedback.editor.ux.EditorUxFeedbackSurvey"/>
     <registryKey key="editor.ux.survey.enabled" defaultValue="false" description="Enables Editor UX survey for 10% users"/>
 
     <feedback.idleFeedbackSurvey implementation="com.intellij.platform.feedback.wsl.WslSatisfactionSurvey"/>
-    <backgroundPostStartupActivity implementation="com.intellij.platform.feedback.wsl.WslSatisfactionSurveyProjectActivity"/>
+    <!-- LightJet: removed backgroundPostStartupActivity WslSatisfactionSurveyProjectActivity -->
     <applicationService serviceImplementation="com.intellij.platform.feedback.wsl.WslSatisfactionSurveyStore"/>
     <registryKey key="wsl.survey.first.use.date" defaultValue=""
                  description="ISO Formatted date of first WSL usage such as 2026-07-15 (for testing the WSL satisfaction survey)"/>

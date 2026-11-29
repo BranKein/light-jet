@@ -47,7 +47,7 @@
 
     <!--Auto-link-->
     <projectService serviceImplementation="com.intellij.openapi.externalSystem.autolink.UnlinkedProjectNotificationAware"/>
-    <backgroundPostStartupActivity implementation="com.intellij.openapi.externalSystem.autolink.UnlinkedProjectStartupActivity"/>
+    <!-- LightJet: removed backgroundPostStartupActivity UnlinkedProjectStartupActivity -->
     <notificationGroup id="External System Auto-Link Notification Group" displayType="STICKY_BALLOON"
                        bundle="messages.ExternalSystemBundle" key="notification.group.external.system.autolink"
     notificationIds="external.system.autolink.unlinked.project.notification"/>
@@ -94,7 +94,7 @@
     <externalProjectDataService implementation="com.intellij.openapi.externalSystem.service.project.manage.ProjectSdkDataService"/>
     <externalProjectDataService implementation="com.intellij.openapi.externalSystem.service.project.manage.ModuleSdkDataService"/>
 
-    <backgroundPostStartupActivity implementation="com.intellij.openapi.externalSystem.service.project.manage.ReprocessContentRootDataActivity"/>
+    <!-- LightJet: removed backgroundPostStartupActivity ReprocessContentRootDataActivity -->
 
     <externalSystemConfigurationHandler
         implementation="com.intellij.openapi.externalSystem.service.project.settings.RunConfigurationHandler"/>

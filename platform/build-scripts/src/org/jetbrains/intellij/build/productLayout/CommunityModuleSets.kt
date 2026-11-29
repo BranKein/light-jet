@@ -397,13 +397,13 @@ object CommunityModuleSets {
     module("intellij.platform.diagnostic.freezeAnalyzer")
     module("intellij.platform.warmup")
     module("intellij.platform.inspect")
-    module("intellij.settingsSync.core")
+    // LightJet: no Settings Sync
     module("intellij.spellchecker")
     module("intellij.spellchecker.xml")
     module("intellij.platform.buildView")
     module("intellij.platform.buildView.backend")
     module("intellij.platform.buildView.frontend")
-    module("intellij.emojipicker")
+    // LightJet: no Emoji Picker
     module("intellij.platform.ide.impl.wsl")
     module("intellij.platform.diagnostic.telemetry.agent.extension")
     // todo: move to essential modules when not embedded
