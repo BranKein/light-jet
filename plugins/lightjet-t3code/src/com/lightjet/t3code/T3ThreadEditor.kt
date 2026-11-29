@@ -159,7 +159,7 @@ internal class T3ThreadEditor(
       return
     }
     val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = false }, ::pageLoaded)
-    val view = setup.create(this, url, ::addMention)
+    val view = setup.create(this, url)
     browserSetup = setup
     browser = view
     body.removeAll()

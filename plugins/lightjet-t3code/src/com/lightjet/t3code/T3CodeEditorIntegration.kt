@@ -23,18 +23,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import org.cef.browser.CefFrame
-import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
-import java.awt.datatransfer.UnsupportedFlavorException
-import java.io.File
-import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.util.UUID
-import javax.swing.JComponent
-import javax.swing.TransferHandler
 
 internal class AddToT3CodeAction : DumbAwareAction() {
   override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
@@ -150,32 +144,6 @@ internal class T3CodeEditorBridge(
     """.trimIndent()
     frame.executeJavaScript(script, baseUrl.toString(), 0)
     return true
-  }
-
-  fun installFileDrop(addMention: (String) -> Unit) {
-    val surface = browser.cefBrowser.uiComponent as? JComponent ?: return
-    if (surface.dropTarget != null || surface.transferHandler != null) return
-    surface.transferHandler = object : TransferHandler() {
-      override fun canImport(support: TransferSupport): Boolean =
-        support.isDrop && support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
-
-      override fun importData(support: TransferSupport): Boolean {
-        if (!canImport(support)) return false
-        val dropped = try {
-          support.transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>
-        }
-        catch (_: UnsupportedFlavorException) {
-          return false
-        }
-        catch (_: IOException) {
-          return false
-        }
-        val files = dropped.orEmpty().filterIsInstance<File>().filterNot { it.isDirectory }
-        if (files.isEmpty()) return false
-        addMention(files.joinToString(" ") { fileMention(it.name, it.absolutePath) })
-        return true
-      }
-    }
   }
 
   private fun isLocalPage(frame: CefFrame): Boolean {

@@ -32,12 +32,12 @@ internal class T3CodeBrowser(
 
   fun dropMention(text: String): Boolean = bridge?.dropMention(text) == true
 
-  fun create(parent: Disposable, url: String, addMention: (String) -> Unit): JBCefBrowser {
-    val view = JBCefBrowser.createBuilder().setUrl(url).build()
+  fun create(parent: Disposable, url: String): JBCefBrowser {
+    // Use a native view for drag-and-drop, cursors, and focus like the T3 desktop app.
+    val view = JBCefBrowser.createBuilder().setOffScreenRendering(false).setUrl(url).build()
     Disposer.register(parent, view)
     val bridge = T3CodeEditorBridge(project, scope, view, baseUrl, copyMention)
     this.bridge = bridge
-    bridge.installFileDrop(addMention)
 
     // The default load handler logs failed URLs. A failed pairing navigation can contain a token.
     val client = view.jbCefClient.cefClient
