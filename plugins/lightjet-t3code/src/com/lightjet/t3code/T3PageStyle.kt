@@ -86,6 +86,10 @@ internal fun t3PageStyleScript(): String {
     /* The IDE shows the project and thread already, so the header row only keeps the panel buttons, floating top-right. */
     [data-chat-column] {
       position: relative !important;
+      /* The chat spans the whole tab, so keep a fixed gutter on both sides instead of touching the tab edges. */
+      padding-left: 24px !important;
+      padding-right: 24px !important;
+      box-sizing: border-box !important;
     }
     [data-chat-header] {
       position: absolute !important;
