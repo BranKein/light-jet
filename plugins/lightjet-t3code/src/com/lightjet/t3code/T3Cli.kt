@@ -11,12 +11,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import org.jetbrains.annotations.Nls
 import java.net.URI
 import java.nio.file.Files
 import java.time.Instant
 
 internal object T3Cli {
   private const val COMMAND_TIMEOUT_MS = 10_000
+  private const val SERVICE_ERROR_LIMIT = 2_000
   private const val PAIRING_URL_PREFIX = "Pairing URL:"
   private val LOG = logger<T3Cli>()
 
@@ -27,6 +29,27 @@ internal object T3Cli {
     }
     if (!Files.exists(T3Server.macApp)) return false
     return run(listOf("/usr/bin/open", "-a", T3Server.macApp.toString()))?.succeeded() == true
+  }
+
+  fun serviceStatus(): String? {
+    val output = runService("status")?.takeIf { it.succeeded() } ?: return null
+    return output.stdout.lineSequence()
+      .firstOrNull { it.startsWith("Status:") }
+      ?.removePrefix("Status:")?.trim()?.takeIf(String::isNotEmpty)
+  }
+
+  /** Returns the error to display, or null if the service was updated successfully. */
+  fun updateService(install: Boolean): @Nls String? {
+    val output = runService(if (install) "install" else "uninstall")
+    if (output?.succeeded() == true) return null
+    return output?.let { "${it.stderr.trim()}\n${it.stdout.trim()}".trim().take(SERVICE_ERROR_LIMIT) }
+      ?.takeIf(String::isNotEmpty) ?: T3CodeBundle.message("settings.service.error.no.output")
+  }
+
+  private fun runService(command: String): ProcessOutput? {
+    val args = listOf(T3Server.cli.toString(), "service", command)
+    val baseDir = T3Server.customHome ?: return run(args)
+    return run(args + listOf("--base-dir", baseDir.toString()))
   }
 
   fun addProject(projectPath: String): Boolean {

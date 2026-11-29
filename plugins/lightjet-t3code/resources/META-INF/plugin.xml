@@ -12,6 +12,9 @@
   </dependencies>
 
   <extensions defaultExtensionNs="com.intellij">
+    <applicationConfigurable parentId="tools" id="lightjet.t3code"
+                             instance="com.lightjet.t3code.T3CodeConfigurable"
+                             bundle="messages.T3CodeBundle" key="settings.display.name"/>
     <toolWindow id="T3 Code" anchor="left" secondary="false"
                 icon="/icons/t3code.svg"
                 factoryClass="com.lightjet.t3code.T3CodeToolWindowFactory"/>

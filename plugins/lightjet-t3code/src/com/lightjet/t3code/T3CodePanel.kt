@@ -39,6 +39,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -126,6 +127,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   private val threadScrollPane = JBScrollPane(threadList)
   private var state: T3Server.State? = null
   private var operation: Job? = null
+  private var autoStartAttempted = false
 
   val canReload: Boolean get() = operation?.isActive != true
   val canPair: Boolean get() = state is T3Server.State.Ready
@@ -161,34 +163,34 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   fun reload(rescan: Boolean = false) {
     if (!canReload) return
-    if (rescan) subprojectCandidates = null
+    if (rescan) {
+      subprojectCandidates = null
+      autoStartAttempted = false
+    }
     operation = scope.launch {
-      when (state) {
-        is T3Server.State.Ready -> refreshThreads()
-        else -> showState(discover())
-      }
+      if (!rescan && state is T3Server.State.Ready) refreshThreads()
+      else showState(discover())
     }
   }
 
   fun openApp() {
     if (!canOpenApp) return
-    val waitForServer = state == T3Server.State.NotRunning
-    if (waitForServer) showStatus(T3CodeBundle.message("status.starting"))
+    val server = service<T3ServeProcess>()
+    val waitForDesktop = state == T3Server.State.NotRunning || server.isOwned
+    autoStartAttempted = true
+    if (waitForDesktop) showStatus(T3CodeBundle.message("status.starting"))
     operation = scope.launch {
-      val launched = withContext(Dispatchers.IO) { T3Cli.openApp(project.basePath) }
-      if (waitForServer) {
+      val launched = withContext(Dispatchers.IO) {
+        server.withServerStopped { T3Cli.openApp(project.basePath) }
+      }
+      if (waitForDesktop) {
         if (launched) {
-          val ready = withTimeoutOrNull(30.seconds) {
-            var found = discover()
-            while (found == T3Server.State.NotRunning) {
-              delay(1.seconds)
-              found = discover()
-            }
-            found
-          }
-          showState(ready ?: T3Server.State.NotRunning)
+          showState(waitForServer())
         }
-        else showStatus(T3CodeBundle.message("status.launch.failed"), offerLaunch = true)
+        else {
+          state = T3Server.State.NotRunning
+          showStatus(T3CodeBundle.message("status.launch.failed"), offerLaunch = true)
+        }
       }
       else if (!launched) showStatus(T3CodeBundle.message("status.launch.failed"))
     }
@@ -215,9 +217,26 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   private fun hasThreadTabs(): Boolean =
     FileEditorManager.getInstance(project).openFiles.any { it is T3ThreadVirtualFile && it.threadId != null }
 
-  private suspend fun discover(): T3Server.State = withContext(Dispatchers.IO) { T3Server.discover() }
+  private suspend fun discover(): T3Server.State = runInterruptible(Dispatchers.IO) { T3Server.discover() }
 
-  private suspend fun showState(newState: T3Server.State) {
+  private suspend fun waitForServer(): T3Server.State = withTimeoutOrNull(30.seconds) {
+    var found = discover()
+    while (found == T3Server.State.NotRunning) {
+      delay(1.seconds)
+      found = discover()
+    }
+    found
+  } ?: T3Server.State.NotRunning
+
+  private suspend fun showState(discovered: T3Server.State) {
+    var newState = discovered
+    if (newState == T3Server.State.NotRunning && !autoStartAttempted && service<T3CodeSettings>().autoStartServer &&
+        withContext(Dispatchers.IO) { Files.exists(T3Server.cli) }) {
+      autoStartAttempted = true
+      showStatus(T3CodeBundle.message("status.starting"))
+      val started = withContext(Dispatchers.IO) { service<T3ServeProcess>().start() }
+      if (started) newState = waitForServer()
+    }
     state = newState
     when (newState) {
       T3Server.State.NotInstalled -> showStatus(T3CodeBundle.message("status.not.installed"))

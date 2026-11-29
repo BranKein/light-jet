@@ -19,8 +19,8 @@ import java.nio.file.Path
 import java.time.Duration
 
 internal object T3Server {
-  private val home = System.getenv("T3CODE_HOME")?.takeIf(String::isNotBlank)?.let(Path::of)
-                     ?: Path.of(System.getProperty("user.home"), ".t3")
+  val customHome: Path? = System.getenv("T3CODE_HOME")?.takeIf(String::isNotBlank)?.let(Path::of)?.toAbsolutePath()
+  private val home = customHome ?: Path.of(System.getProperty("user.home"), ".t3")
   val cli: Path = home.resolve("bin/t3")
   val macApp: Path = Path.of("/Applications/T3 Code (Beta).app")
 
