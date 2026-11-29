@@ -104,6 +104,10 @@ internal fun t3PageStyleScript(): String {
     [data-chat-header] *:not([data-panel-layout-controls], [data-panel-layout-controls] *, :has([data-panel-layout-controls])) {
       display: none !important;
     }
+    /* The floating main-sidebar toggle shown while T3's sidebar is collapsed. LightJet's tool window replaces that sidebar. */
+    [data-sidebar-control], [data-slot="sidebar-trigger"] {
+      display: none !important;
+    }
     [data-chat-header] [data-panel-layout-controls] {
       pointer-events: auto !important;
       height: auto !important;
