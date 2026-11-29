@@ -9,6 +9,7 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -141,11 +142,13 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     add(status, BorderLayout.SOUTH)
     openButton.addActionListener { openApp() }
 
+    ApplicationManager.getApplication().messageBus.connect(this).subscribe(T3_THREAD_TAB_REBOUND, Runnable { reload() })
     reload()
     scope.launch {
       while (isActive) {
         delay(10.seconds)
-        if (isShowing) reload()
+        // Open thread tabs take their titles from this list, so keep it fresh while any is open.
+        if (isShowing || hasThreadTabs()) reload()
       }
     }
   }
@@ -207,11 +210,10 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     groups.firstOrNull()?.threads?.maxWithOrNull(compareBy { it.updatedAt })?.let(::openDraft)
   }
 
-  private fun openDraft(thread: T3Thread) {
-    val file = openThread(project, thread)
-    val editor = FileEditorManager.getInstance(project).getSelectedEditor(file) as? T3ThreadEditor
-    editor?.newThread()
-  }
+  private fun openDraft(thread: T3Thread) = openDraftTab(project, thread)
+
+  private fun hasThreadTabs(): Boolean =
+    FileEditorManager.getInstance(project).openFiles.any { it is T3ThreadVirtualFile && it.threadId != null }
 
   private suspend fun discover(): T3Server.State = withContext(Dispatchers.IO) { T3Server.discover() }
 

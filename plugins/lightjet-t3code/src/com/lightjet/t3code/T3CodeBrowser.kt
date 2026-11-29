@@ -33,6 +33,7 @@ internal class T3CodeBrowser(
   private val copyMention: (String) -> Unit,
   private val pageStarted: () -> Unit,
   private val pageLoaded: (Boolean) -> Unit,
+  private val addressChanged: (String) -> Unit = {},
 ) {
   private var lastRefresh = System.nanoTime() - REFRESH_INTERVAL_NANOS
   private var bridge: T3CodeEditorBridge? = null
@@ -101,6 +102,11 @@ internal class T3CodeBrowser(
       }
     }, view.cefBrowser)
     view.jbCefClient.addDisplayHandler(object : CefDisplayHandlerAdapter() {
+      // Fires for in-page navigations too, e.g. when a draft becomes a real thread.
+      override fun onAddressChange(browser: CefBrowser, frame: CefFrame, url: String) {
+        if (frame.isMain) scope.launch { addressChanged(url) }
+      }
+
       override fun onCursorChange(browser: CefBrowser, cursorType: Int): Boolean {
         val updateCursor = Runnable {
           if (!view.isDisposed) {

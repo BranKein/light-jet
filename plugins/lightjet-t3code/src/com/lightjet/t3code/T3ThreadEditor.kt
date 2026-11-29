@@ -25,6 +25,7 @@ import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
+import com.intellij.util.messages.Topic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -40,6 +41,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.awt.BorderLayout
 import java.beans.PropertyChangeListener
 import java.net.URI
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
@@ -50,7 +52,15 @@ import javax.swing.JPanel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-internal class T3ThreadVirtualFile(val threadId: String?, title: String) : LightVirtualFile(title, T3_THREAD_FILE_TYPE, "")
+/**
+ * [threadId] follows the page: a tab started as a draft (or a thread tab where the user starts a new chat) switches to the
+ * thread T3 navigates to. Until then a draft tab still holds its source thread, only for T3's project context.
+ */
+internal class T3ThreadVirtualFile(
+  @Volatile var threadId: String?,
+  title: String,
+  @Volatile var isDraft: Boolean = false,
+) : LightVirtualFile(title, T3_THREAD_FILE_TYPE, "")
 
 internal class T3ThreadEditorProvider : FileEditorProvider, DumbAware {
   override fun accept(project: Project, file: VirtualFile): Boolean = file is T3ThreadVirtualFile
@@ -82,6 +92,7 @@ internal class T3ThreadEditor(
   private var pageUrl: String? = null
   private var pendingShortcut: String? = null
   private var shortcutNavigating = false
+  private var environmentId: String? = null
 
   val isSettings: Boolean get() = file.threadId == null
 
@@ -148,6 +159,7 @@ internal class T3ThreadEditor(
             showStatus(T3CodeBundle.message("status.environment.not.found"))
             return
           }
+          this.environmentId = environmentId
           threadUrl(server.baseUrl, environmentId, threadId)
         }
         val paired = PAIRING_LOCK.withLock {
@@ -185,7 +197,7 @@ internal class T3ThreadEditor(
       showStatus(null)
       return
     }
-    val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = false }, ::pageLoaded)
+    val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = false }, ::pageLoaded, ::addressChanged)
     val view = setup.create(this, url)
     view.setPageBackgroundColor(EditorColorsManager.getInstance().globalScheme.defaultBackground.toCssColor())
     browserSetup = setup
@@ -195,6 +207,23 @@ internal class T3ThreadEditor(
     body.revalidate()
     body.repaint()
     showStatus(null)
+  }
+
+  /** Rebinds the tab when T3 navigates to another thread, so its title and Pair again follow what the tab shows. */
+  private fun addressChanged(url: String) {
+    if (isSettings) return
+    val environment = environmentId ?: return
+    val address = url.substringBefore('#').substringBefore('?')
+    val segments = runCatching { URI(address).path }.getOrNull()?.trim('/')?.split('/') ?: return
+    if (segments.size != 2) return
+    val (environmentSegment, threadSegment) = segments.map { URLDecoder.decode(it, StandardCharsets.UTF_8) }
+    if (environmentSegment != environment || threadSegment.isBlank()) return
+    if (threadSegment == file.threadId && !file.isDraft) return
+    if (pendingShortcut != null && threadSegment == file.threadId) return
+    file.threadId = threadSegment
+    file.isDraft = false
+    pageUrl = address
+    ApplicationManager.getApplication().messageBus.syncPublisher(T3_THREAD_TAB_REBOUND).run()
   }
 
   private fun pageLoaded(success: Boolean) {
@@ -275,10 +304,19 @@ internal fun syncThreadTabTitles(project: Project, threads: Collection<T3Thread>
   val titles = threads.associate { it.threadId to it.title }
   val manager = FileEditorManager.getInstance(project) as? FileEditorManagerEx ?: return
   for (file in manager.openFiles.filterIsInstance<T3ThreadVirtualFile>()) {
+    if (file.isDraft) continue
     val title = titles[file.threadId]?.takeIf { it.isNotBlank() && it != file.name } ?: continue
     file.rename(null, title)
     manager.updateFilePresentation(file)
   }
+}
+
+/** Opens a separate tab on [source] and starts a new chat in its project there, leaving other tabs alone. */
+internal fun openDraftTab(project: Project, source: T3Thread) {
+  val manager = FileEditorManager.getInstance(project)
+  val file = T3ThreadVirtualFile(source.threadId, T3CodeBundle.message("thread.new"), isDraft = true)
+  val editor = manager.openFile(file, true, true).filterIsInstance<T3ThreadEditor>().firstOrNull()
+  editor?.newThread()
 }
 
 internal fun openThread(project: Project, thread: T3Thread): T3ThreadVirtualFile =
@@ -290,7 +328,7 @@ internal fun openT3Settings(project: Project) {
 
 private fun openT3Tab(project: Project, threadId: String?, title: String): T3ThreadVirtualFile {
   val manager = FileEditorManager.getInstance(project)
-  val existing = manager.openFiles.filterIsInstance<T3ThreadVirtualFile>().firstOrNull { it.threadId == threadId }
+  val existing = manager.openFiles.filterIsInstance<T3ThreadVirtualFile>().firstOrNull { !it.isDraft && it.threadId == threadId }
   val file = existing ?: T3ThreadVirtualFile(threadId, title)
   manager.openFile(file, true, threadId == null)
   return file
@@ -313,8 +351,15 @@ private fun shortcutScript(url: String, key: String): String {
     (() => {
       const target = new URL(${JsonPrimitive(url)});
       let attempts = 0;
+      let waits = 0;
+      // The shortcut needs the thread's project context, which T3 has once the composer renders; earlier it opens a project picker.
       const dispatch = () => {
         if (location.origin !== target.origin || location.pathname !== target.pathname) return;
+        if (!document.querySelector('[data-chat-composer-form]')) {
+          if (++waits < 100) setTimeout(dispatch, 100);
+          return;
+        }
+        if (waits >= 0) { waits = -1; setTimeout(dispatch, 400); return; }
         const active = document.activeElement;
         if (active?.closest('[data-terminal-owner]')) active.blur();
         const event = new KeyboardEvent('keydown', {
@@ -356,6 +401,9 @@ private fun threadUrl(baseUrl: URI, environmentId: String, threadId: String): St
   baseUrl.resolve("${encodePathSegment(environmentId)}/${encodePathSegment(threadId)}").toString()
 
 private fun encodePathSegment(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20")
+
+/** Tells thread lists to reload, so a tab that moved to a new thread gets its title right away. */
+internal val T3_THREAD_TAB_REBOUND: Topic<Runnable> = Topic("LightJet T3 thread tab rebound", Runnable::class.java)
 
 internal val T3_CODE_ICON: Icon = IconLoader.getIcon("/icons/t3code.svg", T3ThreadEditor::class.java)
 
