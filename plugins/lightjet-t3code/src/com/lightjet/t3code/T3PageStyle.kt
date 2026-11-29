@@ -83,12 +83,34 @@ internal fun t3PageStyleScript(): String {
     html, body {
       background: $background !important;
     }
-    [data-chat-header] [data-sidebar="trigger"] {
+    /* The IDE shows the project and thread already, so the header row only keeps the panel buttons, floating top-right. */
+    [data-chat-column] {
+      position: relative !important;
+    }
+    [data-chat-header] {
+      position: absolute !important;
+      top: 6px !important;
+      right: 8px !important;
+      left: auto !important;
+      width: auto !important;
+      height: auto !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      z-index: 30 !important;
+      pointer-events: none !important;
+    }
+    [data-chat-header] *:not([data-panel-layout-controls], [data-panel-layout-controls] *, :has([data-panel-layout-controls])) {
       display: none !important;
     }
-    /* Keep the breadcrumb space so hiding its contents leaves the panel controls in place. */
-    [data-chat-header] *:has([data-slot="workspace-breadcrumb-text"]):not(:has([data-panel-layout-controls])) {
-      visibility: hidden !important;
+    [data-chat-header] [data-panel-layout-controls] {
+      pointer-events: auto !important;
+      height: auto !important;
+      padding: 2px !important;
+      border: 1px solid $border !important;
+      border-radius: 8px !important;
+      background: $panel !important;
     }
   """.trimIndent()
 
