@@ -19,7 +19,6 @@
 
     <module name="intellij.vcs.git.localHistory"/>
     <module name="intellij.vcs.git.terminal"/>
-    <module name="intellij.vcs.git.coverage"/>
 
     <module name="intellij.vcs.git.shared"/>
     <module name="intellij.vcs.git.frontend"/>
