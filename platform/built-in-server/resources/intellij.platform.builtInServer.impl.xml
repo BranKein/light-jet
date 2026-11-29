@@ -60,13 +60,13 @@
     <httpRequestHandler implementation="org.jetbrains.ide.InstallPluginService"/>
     <httpRequestHandler implementation="org.jetbrains.ide.UploadLogsService"/>
 
-    <applicationActivity implementation="org.jetbrains.ide.ToolboxRestLauncher"/>
-    <httpRequestHandler implementation="org.jetbrains.ide.ToolboxRestService"/>
-    <toolboxServiceHandler implementation="org.jetbrains.ide.ToolboxUpdateNotificationHandler"/>
-    <toolboxServiceHandler implementation="org.jetbrains.ide.ToolboxRestartNotificationHandler"/>
-    <toolboxServiceHandler implementation="org.jetbrains.ide.ToolboxIdeExitHandler"/>
+    <!-- LightJet: removed applicationActivity ToolboxRestLauncher -->
+    <!-- LightJet: removed httpRequestHandler ToolboxRestService -->
+    <!-- LightJet: removed toolboxServiceHandler ToolboxUpdateNotificationHandler -->
+    <!-- LightJet: removed toolboxServiceHandler ToolboxRestartNotificationHandler -->
+    <!-- LightJet: removed toolboxServiceHandler ToolboxIdeExitHandler -->
 
-    <settingsEntryPointActionProvider implementation="org.jetbrains.ide.ToolboxSettingsActionRegistryActionProvider"/>
+    <!-- LightJet: removed settingsEntryPointActionProvider ToolboxSettingsActionRegistryActionProvider -->
 
     <httpRequestHandler implementation="org.jetbrains.builtInWebServer.liveReload.WebServerPageConnectionService$WebServerPageRequestHandler"/>
 

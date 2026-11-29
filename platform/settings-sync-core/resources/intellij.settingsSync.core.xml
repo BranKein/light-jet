@@ -39,7 +39,7 @@
     <applicationService serviceImplementation="com.intellij.settingsSync.core.notification.NotificationServiceImpl"
                         serviceInterface="com.intellij.settingsSync.core.notification.NotificationService"/>
     <!--suppress PluginXmlDynamicPlugin -->
-    <applicationActivity implementation="com.intellij.settingsSync.core.SettingsSynchronizerApplicationInitializedListener"/>
+    <!-- LightJet: removed applicationActivity SettingsSynchronizerApplicationInitializedListener -->
     <applicationConfigurable id="settings.sync"
                              key="title.settings.sync"
                              bundle="messages.SettingsSyncBundle"
