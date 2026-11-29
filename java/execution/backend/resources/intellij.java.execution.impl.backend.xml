@@ -12,7 +12,7 @@
   </dependencies>
 
   <extensions defaultExtensionNs="com.intellij">
-    <postStartupActivity implementation="com.intellij.java.execution.impl.backend.JavaAutoRunTrackerActivity"/>
+    <!-- LightJet: removed postStartupActivity JavaAutoRunTrackerActivity -->
     <platform.rpc.backend.remoteApiProvider implementation="com.intellij.java.execution.impl.backend.JavaTestDiscoveryRemoteApiProvider"/>
   </extensions>
 </idea-plugin>

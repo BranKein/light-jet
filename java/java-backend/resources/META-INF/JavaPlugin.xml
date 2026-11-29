@@ -74,10 +74,10 @@
     <applicationService serviceImplementation="com.intellij.compiler.server.BuildManager" preload="true"/>
 
     <compilableFileTypesProvider implementation="com.intellij.compiler.impl.javaCompiler.JavaCompilableFileTypesProvider"/>
-    <postStartupActivity implementation="com.intellij.compiler.server.BuildManager$BuildManagerStartupActivity"/>
-    <postStartupActivity implementation="com.intellij.ide.SetupJavaProjectFromSourcesActivity"/>
-    <postStartupActivity implementation="com.intellij.jarRepository.RepositoryLibraryExtendedPropertiesUpdateStartupActivity"/>
-    <backgroundPostStartupActivity implementation="com.intellij.compiler.cache.CompilerCacheStartupActivity"/>
+    <!-- LightJet: removed postStartupActivity BuildManager$BuildManagerStartupActivity -->
+    <!-- LightJet: removed postStartupActivity SetupJavaProjectFromSourcesActivity -->
+    <!-- LightJet: removed postStartupActivity RepositoryLibraryExtendedPropertiesUpdateStartupActivity -->
+    <!-- LightJet: removed backgroundPostStartupActivity CompilerCacheStartupActivity -->
 
     <projectService serviceInterface="com.intellij.packaging.artifacts.ArtifactManager"
                     serviceImplementation="com.intellij.packaging.impl.artifacts.workspacemodel.ArtifactManagerBridge" preload="await"/>
@@ -88,7 +88,7 @@
                     serviceImplementation="com.intellij.compiler.CompilerConfigurationImpl" preload="await"/>
     <projectService serviceInterface="com.intellij.compiler.ProblemsView"
                     serviceImplementation="com.intellij.compiler.impl.ProblemsViewImpl"/>
-    <backgroundPostStartupActivity implementation="com.intellij.compiler.backwardRefs.IsUpToDateCheckStartupActivity"/>
+    <!-- LightJet: removed backgroundPostStartupActivity IsUpToDateCheckStartupActivity -->
     <projectService serviceInterface="com.intellij.compiler.CompilerReferenceService"
                     serviceImplementation="com.intellij.compiler.backwardRefs.CompilerReferenceServiceImpl"
                     preload="notHeadless"/>
@@ -100,7 +100,7 @@
 
     <editorFactoryDocumentListener implementation="com.intellij.compiler.server.BuildManager$MyDocumentListener"/>
 
-    <postStartupActivity implementation="com.intellij.framework.detection.impl.FrameworkDetectionManagerProjectActivity"/>
+    <!-- LightJet: removed postStartupActivity FrameworkDetectionManagerProjectActivity -->
 
     <virtualFileSystem implementationClass="com.intellij.openapi.vfs.impl.jrt.JrtFileSystemImpl" key="jrt" physical="true"/>
 
@@ -215,7 +215,7 @@
     <codeInsight.codeVision.settings.defaults implementation="com.intellij.ide.java.JavaCodeVisionSettingsDefaults"/>
 
     <updateSettingsUIProvider implementation="com.intellij.openapi.projectRoots.impl.JdkUpdaterConfigurable"/>
-    <postStartupActivity implementation="com.intellij.openapi.projectRoots.impl.ExistingJdkConfigurationActivity"/>
+    <!-- LightJet: removed postStartupActivity ExistingJdkConfigurationActivity -->
     <openapi.projectRoots.externalJavaConfigurationProvider implementation="com.intellij.openapi.projectRoots.impl.SdkmanrcConfigurationProvider"/>
     <openapi.projectRoots.externalJavaConfigurationProvider implementation="com.intellij.openapi.projectRoots.impl.ToolVersionsConfigurationProvider"/>
     <codeInsight.codeVisionProvider implementation="com.intellij.openapi.projectRoots.impl.ExternalJavaConfigurationCodeVision"/>
@@ -223,7 +223,7 @@
     <openapi.projectRoots.externalJavaConfigurationMissingAction implementation="com.intellij.openapi.projectRoots.impl.ExternalJavaConfigurationCopyCommandAction"/>
     <openapi.projectRoots.externalJavaConfigurationMissingAction implementation="com.intellij.openapi.projectRoots.impl.ExternalJavaConfigurationJdkDownloaderAction"/>
     <openapi.projectRoots.externalJavaConfigurationMissingAction implementation="com.intellij.openapi.projectRoots.impl.ExternalJavaConfigurationRefreshAction"/>
-    <postStartupActivity implementation="com.intellij.openapi.projectRoots.impl.ExternalJavaConfigurationActivity"/>
+    <!-- LightJet: removed postStartupActivity ExternalJavaConfigurationActivity -->
 
     <statistics.counterUsagesCollector implementationClass="com.intellij.find.findUsages.JavaFindUsagesCollector"/>
     <statistics.counterUsagesCollector implementationClass="com.intellij.refactoring.extractMethod.JavaExtractMethodCollector"/>
@@ -372,7 +372,7 @@
                         serviceImplementation="com.intellij.openapi.externalSystem.service.execution.ExternalSystemJavaSdkProvider"
                         overrides="true"/>
 
-    <postStartupActivity implementation="com.intellij.openapi.projectRoots.JavaVersionChecker"/>
+    <!-- LightJet: removed postStartupActivity JavaVersionChecker -->
 
     <checkinHandlerFactory implementation="com.intellij.compiler.impl.vcs.UnloadedModulesCompilationCheckinHandler$Factory"/>
 
@@ -485,7 +485,7 @@
       implementation="com.intellij.openapi.externalSystem.service.project.ExternalModuleStructureExtension"/>
 
     <warmupConfigurator implementation="com.intellij.ide.warmup.JdkWarmupConfigurator"/>
-    <postStartupActivity implementation="com.intellij.ide.warmup.JdkWarmupProjectActivity"/>
+    <!-- LightJet: removed postStartupActivity JdkWarmupProjectActivity -->
     <environmentKeyProvider implementation="com.intellij.execution.environment.JvmEnvironmentKeyProvider"/>
 
     <exceptionFilter implementation="com.intellij.execution.filters.ExceptionBaseFilterFactory"/>
@@ -543,7 +543,7 @@
 
     <library.type implementation="com.intellij.jarRepository.RepositoryLibraryType"/>
     <library.type implementation="com.intellij.externalSystem.ImportedLibraryType"/>
-    <postStartupActivity implementation="com.intellij.codeInsight.daemon.impl.IdeaLibDependencyNotifier"/>
+    <!-- LightJet: removed postStartupActivity IdeaLibDependencyNotifier -->
     <!-- LightJet: no repository library download (and its error notifications) on project open -->
     <projectConfigurable groupId="build" instance="com.intellij.jarRepository.settings.RemoteRepositoriesConfigurable"
                          key="configurable.RemoteRepositoriesConfigurable.display.name" bundle="messages.JavaUiBundle"
@@ -657,8 +657,7 @@
     <typeHierarchyProvider language="JAVA" implementationClass="com.intellij.ide.hierarchy.type.JavaTypeHierarchyProvider"/>
     <methodHierarchyProvider language="JAVA" implementationClass="com.intellij.ide.hierarchy.method.JavaMethodHierarchyProvider"/>
     <callHierarchyProvider language="JAVA" implementationClass="com.intellij.ide.hierarchy.call.JavaCallHierarchyProvider"/>
-    <runLineMarkerContributor language="JAVA" order="after applicationRunLineMarkerProvider"
-                              implementationClass="com.intellij.testIntegration.TestRunLineMarkerProvider"/>
+    <!-- LightJet: removed runLineMarkerContributor TestRunLineMarkerProvider -->
     <testGenerator id="javaTestGenerator" language="JAVA" implementationClass="com.intellij.testIntegration.createTest.JavaTestGenerator"/>
     <testCreator language="JAVA" implementationClass="com.intellij.testIntegration.JavaTestCreator"/>
     <testFinder implementation="com.intellij.testIntegration.JavaTestFinder"/>
@@ -1289,7 +1288,7 @@
     <dataflowIRProvider language="JAVA" implementationClass="com.intellij.codeInspection.dataFlow.java.JavaDataFlowIRProvider"/>
     <java.effectively.final.fixer implementation="com.intellij.codeInsight.daemon.impl.quickfix.makefinal.MoveInitializerToIfBranchFixer"/>
     <java.effectively.final.fixer implementation="com.intellij.codeInspection.streamMigration.ConvertToStreamFixer"/>
-    <postStartupActivity implementation="com.intellij.ide.FileNotInSourceRootChecker"/>
+    <!-- LightJet: removed postStartupActivity FileNotInSourceRootChecker -->
 
     <virtualFileCustomDataProvider implementation="com.intellij.openapi.roots.impl.JavaLangLevelVirtualFileCustomDataProvider"/>
     <virtualFileCustomDataProvider implementation="com.intellij.openapi.roots.impl.JavaClassVirtualFileCustomDataProvider"/>
