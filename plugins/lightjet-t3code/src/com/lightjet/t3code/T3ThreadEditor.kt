@@ -19,11 +19,16 @@ import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.awt.BorderLayout
 import java.beans.PropertyChangeListener
@@ -35,6 +40,8 @@ import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 internal class T3ThreadVirtualFile(val threadId: String, title: String) : LightVirtualFile(title, T3_THREAD_FILE_TYPE, "")
 
@@ -62,9 +69,8 @@ internal class T3ThreadEditor(
   private var browser: JBCefBrowser? = null
   private var browserSetup: T3CodeBrowser? = null
   private var pageReady = false
-  private var pairing = false
   private var forcePairing = false
-  private var threadUrl: String? = null
+  private var pairingLoaded: CompletableDeferred<Boolean>? = null
   private val pendingMentions = ArrayList<String>()
 
   init {
@@ -104,7 +110,6 @@ internal class T3ThreadEditor(
   fun reload(pairAgain: Boolean = false) {
     forcePairing = pairAgain
     pageReady = false
-    pairing = false
     scope.launch { loadThread() }
   }
 
@@ -119,18 +124,32 @@ internal class T3ThreadEditor(
           return
         }
         val url = threadUrl(server.baseUrl, environmentId, file.threadId)
-        threadUrl = url
-        val needsPairing = forcePairing || !withContext(Dispatchers.IO) { T3Server.isAuthenticated(server.baseUrl, browserCookies(server.baseUrl)) }
-        forcePairing = false
-        val pairingUrl = if (needsPairing) withContext(Dispatchers.IO) { T3Cli.pairingUrl() } else null
-        if (needsPairing && pairingUrl == null) {
+        val paired = PAIRING_LOCK.withLock {
+          val authenticated = !forcePairing && withContext(Dispatchers.IO) { isAuthenticated(server.baseUrl) }
+          forcePairing = false
+          authenticated || pair(server.baseUrl)
+        }
+        if (!paired) {
           showStatus(T3CodeBundle.message("status.pairing.failed"))
           return
         }
-        pairing = pairingUrl != null
-        showBrowser(pairingUrl ?: url, server.baseUrl)
+        showBrowser(url, server.baseUrl)
       }
     }
+  }
+
+  /** Loads a fresh pairing link and waits until T3's page has turned it into a browser session. */
+  private suspend fun pair(baseUrl: URI): Boolean {
+    val pairingUrl = withContext(Dispatchers.IO) { T3Cli.pairingUrl() } ?: return false
+    val loaded = CompletableDeferred<Boolean>()
+    pairingLoaded = loaded
+    showBrowser(pairingUrl, baseUrl)
+    if (withTimeoutOrNull(30.seconds) { loaded.await() } != true) return false
+    repeat(30) {
+      if (withContext(Dispatchers.IO) { isAuthenticated(baseUrl) }) return true
+      delay(500.milliseconds)
+    }
+    return false
   }
 
   private fun showBrowser(url: String, baseUrl: URI) {
@@ -151,17 +170,12 @@ internal class T3ThreadEditor(
   }
 
   private fun pageLoaded(success: Boolean) {
-    pageReady = success
-    if (pairing) {
-      pairing = false
-      if (success) {
-        browser?.cefBrowser?.loadURL(threadUrl ?: return)
-      }
-      else {
-        showStatus(T3CodeBundle.message("status.pairing.failed"))
-      }
+    pairingLoaded?.let {
+      pairingLoaded = null
+      it.complete(success)
       return
     }
+    pageReady = success
     if (!success) showStatus(T3CodeBundle.message("status.load.failed"))
     deliverMentions()
   }
@@ -200,6 +214,10 @@ internal fun selectedT3ThreadEditor(project: Project): T3ThreadEditor? {
   val selected = project.getUserData(LAST_THREAD_EDITOR)
   return selected?.takeIf { it.isValid }
 }
+
+private fun isAuthenticated(baseUrl: URI): Boolean = T3Server.isAuthenticated(baseUrl, browserCookies(baseUrl))
+
+private val PAIRING_LOCK = Mutex()
 
 private fun browserCookies(baseUrl: URI): List<Pair<String, String>> = try {
   JBCefBrowserBase.getGlobalJBCefCookieManager().getCookies(baseUrl.toString(), true).get(2, TimeUnit.SECONDS).map { it.name to it.value }
