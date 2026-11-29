@@ -130,7 +130,10 @@ public abstract class FacetManagerBase extends FacetManager {
       InvalidFacetManager invalidFacetManager = InvalidFacetManager.getInstance(project);
       if (!invalidFacetManager.isIgnored(facet)) {
         FacetLoadingErrorDescription description = new FacetLoadingErrorDescription(facet);
-        ProjectLoadingErrorsNotifier.getInstance(project).registerError(description);
+        // LightJet: facets of plugins LightJet leaves out are expected; only report broken facets of known types.
+        if (!unknownType) {
+          ProjectLoadingErrorsNotifier.getInstance(project).registerError(description);
+        }
 
         if (unknownType) {
           UnknownFeaturesCollector.getInstance(project)
