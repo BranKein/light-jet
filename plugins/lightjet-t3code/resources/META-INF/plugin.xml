@@ -23,10 +23,13 @@
 
   <actions>
     <group id="LightJet.T3Code.Toolbar">
+      <action id="LightJet.T3Code.NewThread" class="com.lightjet.t3code.NewT3ThreadAction" icon="AllIcons.General.Add"/>
       <action id="LightJet.T3Code.Reload" class="com.lightjet.t3code.ReloadT3CodeAction" icon="AllIcons.Actions.Refresh"/>
-      <action id="LightJet.T3Code.PairAgain" class="com.lightjet.t3code.PairT3CodeAction" icon="AllIcons.Ide.Link"/>
       <action id="LightJet.T3Code.OpenApp" class="com.lightjet.t3code.OpenT3CodeAppAction" icon="AllIcons.Actions.Execute"/>
       <action id="LightJet.T3Code.Settings" class="com.lightjet.t3code.OpenT3SettingsAction" icon="AllIcons.General.Settings"/>
+      <group id="LightJet.T3Code.More" popup="true" icon="AllIcons.Actions.More">
+        <action id="LightJet.T3Code.PairAgain" class="com.lightjet.t3code.PairT3CodeAction" icon="AllIcons.Ide.Link"/>
+      </group>
     </group>
     <action id="LightJet.T3Code.AddToChat" class="com.lightjet.t3code.AddToT3CodeAction">
       <add-to-group group-id="EditorPopupMenu" anchor="last"/>
