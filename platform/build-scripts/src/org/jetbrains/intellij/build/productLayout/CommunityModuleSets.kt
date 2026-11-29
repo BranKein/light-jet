@@ -397,7 +397,7 @@ object CommunityModuleSets {
     module("intellij.platform.diagnostic.freezeAnalyzer")
     module("intellij.platform.warmup")
     module("intellij.platform.inspect")
-    module("intellij.settingsSync.core")
+    // LightJet: no Settings Sync
     module("intellij.spellchecker")
     module("intellij.spellchecker.xml")
     module("intellij.platform.buildView")
