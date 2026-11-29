@@ -123,8 +123,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   fun pairAgain() {
     if (state !is T3Server.State.Ready) return
-    com.intellij.ide.util.PropertiesComponent.getInstance().setValue(T3_CODE_PAIRED_PROPERTY, false)
-    selectedT3ThreadEditor(project)?.reload()
+    selectedT3ThreadEditor(project)?.reload(pairAgain = true)
   }
 
   private suspend fun discover(): T3Server.State = withContext(Dispatchers.IO) { T3Server.discover() }

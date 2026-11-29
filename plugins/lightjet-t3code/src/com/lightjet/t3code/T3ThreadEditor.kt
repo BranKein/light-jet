@@ -1,6 +1,5 @@
 package com.lightjet.t3code
 
-import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.fileEditor.FileEditor
@@ -19,6 +18,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
+import com.intellij.ui.jcef.JBCefBrowserBase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +30,7 @@ import java.beans.PropertyChangeListener
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -62,6 +63,7 @@ internal class T3ThreadEditor(
   private var browserSetup: T3CodeBrowser? = null
   private var pageReady = false
   private var pairing = false
+  private var forcePairing = false
   private var threadUrl: String? = null
   private val pendingMentions = ArrayList<String>()
 
@@ -99,7 +101,8 @@ internal class T3ThreadEditor(
     deliverMentions()
   }
 
-  fun reload() {
+  fun reload(pairAgain: Boolean = false) {
+    forcePairing = pairAgain
     pageReady = false
     pairing = false
     scope.launch { loadThread() }
@@ -117,7 +120,8 @@ internal class T3ThreadEditor(
         }
         val url = threadUrl(server.baseUrl, environmentId, file.threadId)
         threadUrl = url
-        val needsPairing = !PropertiesComponent.getInstance().isTrueValue(T3_CODE_PAIRED_PROPERTY)
+        val needsPairing = forcePairing || !withContext(Dispatchers.IO) { T3Server.isAuthenticated(server.baseUrl, browserCookies(server.baseUrl)) }
+        forcePairing = false
         val pairingUrl = if (needsPairing) withContext(Dispatchers.IO) { T3Cli.pairingUrl() } else null
         if (needsPairing && pairingUrl == null) {
           showStatus(T3CodeBundle.message("status.pairing.failed"))
@@ -151,7 +155,6 @@ internal class T3ThreadEditor(
     if (pairing) {
       pairing = false
       if (success) {
-        PropertiesComponent.getInstance().setValue(T3_CODE_PAIRED_PROPERTY, true)
         browser?.cefBrowser?.loadURL(threadUrl ?: return)
       }
       else {
@@ -196,6 +199,17 @@ internal fun openThread(project: Project, thread: T3Thread): T3ThreadVirtualFile
 internal fun selectedT3ThreadEditor(project: Project): T3ThreadEditor? {
   val selected = project.getUserData(LAST_THREAD_EDITOR)
   return selected?.takeIf { it.isValid }
+}
+
+private fun browserCookies(baseUrl: URI): List<Pair<String, String>> = try {
+  JBCefBrowserBase.getGlobalJBCefCookieManager().getCookies(baseUrl.toString(), true).get(2, TimeUnit.SECONDS).map { it.name to it.value }
+}
+catch (e: InterruptedException) {
+  Thread.currentThread().interrupt()
+  emptyList()
+}
+catch (_: Exception) {
+  emptyList()
 }
 
 private fun threadUrl(baseUrl: URI, environmentId: String, threadId: String): String =

@@ -3,6 +3,7 @@ package com.lightjet.t3code
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
@@ -76,6 +77,26 @@ internal object T3Server {
   }
   catch (_: Exception) {
     null
+  }
+
+  /** Asks the server whether the browser's session cookies are still valid. Cookie values are never logged. */
+  fun isAuthenticated(baseUrl: URI, cookies: List<Pair<String, String>>): Boolean {
+    if (cookies.isEmpty()) return false
+    return try {
+      val request = HttpRequest.newBuilder(baseUrl.resolve("api/auth/session")).timeout(probeTimeout)
+        .header("Cookie", cookies.joinToString("; ") { (name, value) -> "$name=$value" })
+        .GET().build()
+      val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString())
+      response.statusCode() == 200 &&
+      ((Json.parseToJsonElement(response.body()) as? JsonObject)?.get("authenticated") as? JsonPrimitive)?.booleanOrNull == true
+    }
+    catch (e: InterruptedException) {
+      Thread.currentThread().interrupt()
+      false
+    }
+    catch (_: Exception) {
+      false
+    }
   }
 
   private fun isLoopbackHost(host: String): Boolean {

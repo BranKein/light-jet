@@ -16,8 +16,6 @@ import java.awt.event.FocusEvent
 import java.net.URI
 import kotlin.time.Duration.Companion.seconds
 
-internal const val T3_CODE_PAIRED_PROPERTY = "lightjet.t3code.paired"
-
 internal class T3CodeBrowser(
   private val project: com.intellij.openapi.project.Project,
   private val scope: CoroutineScope,
