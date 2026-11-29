@@ -40,7 +40,7 @@ internal abstract class T3CodeToolbarAction : DumbAwareAction() {
 
 internal class ReloadT3CodeAction : T3CodeToolbarAction() {
   override fun isEnabled(panel: T3CodePanel): Boolean = panel.canReload
-  override fun perform(panel: T3CodePanel) = panel.reload()
+  override fun perform(panel: T3CodePanel) = panel.reload(rescan = true)
 }
 
 internal class PairT3CodeAction : T3CodeToolbarAction() {

@@ -20,18 +20,27 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.intellij.ui.scale.JBUIScale
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
 import java.awt.FlowLayout
+import java.awt.Insets
 import java.awt.Point
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.isDirectory
+import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.name
 import javax.swing.DefaultListModel
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -59,15 +68,18 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
       override fun mouseClicked(event: MouseEvent) {
         if (event.button != MouseEvent.BUTTON1) return
         val row = locationToIndex(event.point).takeIf { it >= 0 }?.let(model::getElementAt) ?: return
-        // Threads open on double-click like files in the Project view; the Settled header toggles on a single click.
-        val expected = if (row is SettledHeader) 1 else 2
+        // Threads open on double-click like files in the Project view; headers toggle on a single click.
+        val expected = if (row is ThreadRow) 2 else 1
         if (event.clickCount == expected) activate(row)
       }
     })
     registerKeyboardAction({ selectedValue?.let(::activate) }, KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED)
   }
-  private var threads: List<T3Thread> = emptyList()
-  private var settledExpanded = false
+  private var groups: List<ThreadGroup> = emptyList()
+  private val expandedSettled = HashSet<String>()
+  private val collapsedGroups = HashSet<String>()
+  /** Git roots right below the project folder; each may be its own T3 project, like cheers-be inside cheers. */
+  private var subprojectCandidates: List<Path>? = null
   private val threadScrollPane = JBScrollPane(threadList)
   private var state: T3Server.State? = null
   private var operation: Job? = null
@@ -101,8 +113,9 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     sink[DATA_KEY] = this
   }
 
-  fun reload() {
+  fun reload(rescan: Boolean = false) {
     if (!canReload) return
+    if (rescan) subprojectCandidates = null
     operation = scope.launch {
       when (state) {
         is T3Server.State.Ready -> refreshThreads()
@@ -164,20 +177,37 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
       showStatus(T3CodeBundle.message("status.load.failed"))
       return
     }
-    val threads = withContext(Dispatchers.IO) { T3Cli.threads(projectPath) }
-    if (threads == null) {
+    val root = Path.of(projectPath)
+    val candidates = subprojectCandidates ?: withContext(Dispatchers.IO) { findSubprojectCandidates(root) }.also { subprojectCandidates = it }
+    val results = withContext(Dispatchers.IO) {
+      (listOf(root) + candidates).map { path -> async { path to T3Cli.threads(path.toString()) } }.awaitAll()
+    }
+    val rootThreads = results.first().second
+    if (rootThreads == null) {
       showStatus(T3CodeBundle.message("status.threads.load.failed"))
       return
     }
-    showThreads(threads.filter { it.parentThreadId == null }.sortedWith(compareByDescending<T3Thread> { it.pinned }))
+    val rootProjectIds = rootThreads.mapTo(HashSet()) { it.projectId }
+    val groups = buildList {
+      add(ThreadGroup(projectPath, project.name, topLevel(rootThreads)))
+      for ((path, threads) in results.drop(1)) {
+        // A folder that is not a T3 project of its own resolves to the enclosing project, so its threads are the root's.
+        if (threads.isNullOrEmpty() || threads.any { it.projectId in rootProjectIds }) continue
+        add(ThreadGroup(path.toString(), path.name, topLevel(threads)))
+      }
+    }
+    showThreads(groups)
   }
 
-  private fun showThreads(threads: List<T3Thread>) {
-    if (threads.isEmpty()) {
+  private fun topLevel(threads: List<T3Thread>): List<T3Thread> =
+    threads.filter { it.parentThreadId == null }.sortedWith(compareByDescending<T3Thread> { it.pinned })
+
+  private fun showThreads(groups: List<ThreadGroup>) {
+    if (groups.all { it.threads.isEmpty() }) {
       showStatus(T3CodeBundle.message("status.threads.empty"), offerLaunch = true)
       return
     }
-    this.threads = threads
+    this.groups = groups
     fillRows()
     body.removeAll()
     body.add(threadScrollPane, BorderLayout.CENTER)
@@ -186,15 +216,27 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     showProjectStatus()
   }
 
-  /** Active threads first, then settled ones under a header that starts collapsed, like the T3 sidebar. */
+  /**
+   * Active threads first, then settled ones under a header that starts collapsed, like the T3 sidebar.
+   * With subfolder projects, each project gets its own header so their threads stay apart.
+   */
   private fun fillRows() {
     val selected = threadList.selectedValue
-    val (settled, active) = threads.partition { it.settled }
+    val grouped = groups.size > 1
     threadModel.clear()
-    active.forEach { threadModel.addElement(ThreadRow(it)) }
-    if (settled.isNotEmpty()) {
-      threadModel.addElement(SettledHeader(settled.size, settledExpanded))
-      if (settledExpanded) settled.forEach { threadModel.addElement(ThreadRow(it)) }
+    for (group in groups) {
+      if (grouped) {
+        val expanded = group.key !in collapsedGroups
+        threadModel.addElement(GroupHeader(group.key, group.name, group.threads.size, expanded))
+        if (!expanded) continue
+      }
+      val (settled, active) = group.threads.partition { it.settled }
+      active.forEach { threadModel.addElement(ThreadRow(it, grouped)) }
+      if (settled.isNotEmpty()) {
+        val expanded = group.key in expandedSettled
+        threadModel.addElement(SettledHeader(group.key, settled.size, expanded, grouped))
+        if (expanded) settled.forEach { threadModel.addElement(ThreadRow(it, grouped)) }
+      }
     }
     val index = (0 until threadModel.size).firstOrNull { sameRow(threadModel[it], selected) } ?: 0
     threadList.selectedIndex = index
@@ -202,14 +244,19 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   private fun sameRow(row: Row, other: Row?): Boolean = when (row) {
     is ThreadRow -> other is ThreadRow && other.thread.threadId == row.thread.threadId
-    is SettledHeader -> other is SettledHeader
+    is SettledHeader -> other is SettledHeader && other.groupKey == row.groupKey
+    is GroupHeader -> other is GroupHeader && other.key == row.key
   }
 
   private fun activate(row: Row) {
     when (row) {
       is ThreadRow -> openThread(project, row.thread)
       is SettledHeader -> {
-        settledExpanded = !settledExpanded
+        if (!expandedSettled.add(row.groupKey)) expandedSettled.remove(row.groupKey)
+        fillRows()
+      }
+      is GroupHeader -> {
+        if (!collapsedGroups.add(row.key)) collapsedGroups.remove(row.key)
         fillRows()
       }
     }
@@ -237,13 +284,25 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   private sealed interface Row
 
-  private data class ThreadRow(val thread: T3Thread) : Row
+  private data class ThreadRow(val thread: T3Thread, val indented: Boolean = false) : Row
 
-  private data class SettledHeader(val count: Int, val expanded: Boolean) : Row
+  private data class SettledHeader(val groupKey: String, val count: Int, val expanded: Boolean, val indented: Boolean) : Row
+
+  private data class GroupHeader(val key: String, val name: String, val count: Int, val expanded: Boolean) : Row
+
+  private data class ThreadGroup(val key: String, val name: String, val threads: List<T3Thread>)
 
   private class ThreadRenderer : ColoredListCellRenderer<Row>() {
+    private val defaultIpad = ipad
     override fun customizeCellRenderer(list: JList<out Row>, value: Row, index: Int, selected: Boolean, hasFocus: Boolean) {
+      val indented = (value as? ThreadRow)?.indented ?: (value as? SettledHeader)?.indented ?: false
+      ipad = if (indented) defaultIpad.run { Insets(top, left + JBUIScale.scale(INDENT), bottom, right) } else defaultIpad
       when (value) {
+        is GroupHeader -> {
+          icon = if (value.expanded) AllIcons.General.ArrowDown else AllIcons.General.ArrowRight
+          append(value.name, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES)
+          append("  ${value.count}", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
+        }
         is SettledHeader -> {
           icon = if (value.expanded) AllIcons.General.ArrowDown else AllIcons.General.ArrowRight
           append(T3CodeBundle.message("thread.settled.header"), SimpleTextAttributes.GRAYED_BOLD_ATTRIBUTES)
@@ -263,8 +322,18 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     }
   }
 
+  private fun findSubprojectCandidates(root: Path): List<Path> = try {
+    root.listDirectoryEntries()
+      .filter { it.isDirectory() && !it.name.startsWith(".") && Files.exists(it.resolve(".git")) }
+      .sortedBy { it.name }
+  }
+  catch (_: Exception) {
+    emptyList()
+  }
+
   companion object {
     val DATA_KEY: DataKey<T3CodePanel> = DataKey.create("LightJet.T3Code.Panel")
     private val PROJECT_ADDED = Key.create<Boolean>("LightJet.T3Code.ProjectAdded")
+    private const val INDENT = 14
   }
 }
