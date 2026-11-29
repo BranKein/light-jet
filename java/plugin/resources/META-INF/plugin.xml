@@ -53,7 +53,7 @@
     <module name="intellij.java.impl.inspections" required-if-available="intellij.platform.backend"/>
     <module name="intellij.jvm.analysis.refactoring" required-if-available="intellij.platform.backend"/>
     <module name="intellij.jvm.analysis.quickFix" required-if-available="intellij.platform.backend"/>
-    <module name="intellij.uiDesigner" required-if-available="intellij.platform.backend"/>
+    <!-- LightJet: no UI Designer -->
     <module name="intellij.java.manifest" required-if-available="intellij.platform.backend"/>
     <module name="intellij.java.ui" required-if-available="intellij.platform.backend"/>
     <!-- LightJet: no Java run/debug implementation (execution.impl, debugger.impl, memory agent, remote servers, terminal JDK, features trainer). -->

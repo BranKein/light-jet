@@ -269,7 +269,6 @@ fun intellijCommunityBaseFragment(platformPrefix: String? = null): ProductModule
   }
 
   include(CommunityProductFragments.javaIdeBaseFragment())
-  deprecatedInclude("intellij.idea.community.customization", "META-INF/tips-intellij-idea-community.xml")
 
   // LightJet: no coverage, onboarding tours, settings import or tips of the day
   module("intellij.xml.xmlbeans")

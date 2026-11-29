@@ -403,7 +403,7 @@ object CommunityModuleSets {
     module("intellij.platform.buildView")
     module("intellij.platform.buildView.backend")
     module("intellij.platform.buildView.frontend")
-    module("intellij.emojipicker")
+    // LightJet: no Emoji Picker
     module("intellij.platform.ide.impl.wsl")
     module("intellij.platform.diagnostic.telemetry.agent.extension")
     // todo: move to essential modules when not embedded
