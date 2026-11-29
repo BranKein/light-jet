@@ -3,20 +3,27 @@ package com.lightjet.t3code
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.jcef.JBCefBrowser
+import com.intellij.ui.jcef.JBCefBrowserBase
+import com.intellij.ui.jcef.JBCefJSQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
 import org.cef.callback.CefMediaAccessCallback
 import org.cef.callback.CefMediaAccessCallback.MediaPermissionFlags
+import org.cef.handler.CefDisplayHandlerAdapter
 import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefPermissionHandler
 import org.cef.network.CefRequest
+import java.awt.Cursor
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
 import java.net.URI
+import java.util.UUID
+import javax.swing.SwingUtilities
 import kotlin.time.Duration.Companion.seconds
 
 internal class T3CodeBrowser(
@@ -38,6 +45,15 @@ internal class T3CodeBrowser(
     Disposer.register(parent, view)
     val bridge = T3CodeEditorBridge(project, scope, view, baseUrl, copyMention)
     this.bridge = bridge
+    // The browser client disposes the query when the editor closes.
+    val terminalQuery = JBCefJSQuery.create(view as JBCefBrowserBase)
+    val terminalRequest = UUID.randomUUID().toString()
+    terminalQuery.addHandler { request ->
+      if (request == terminalRequest) {
+        scope.launch { ToolWindowManager.getInstance(project).getToolWindow("Terminal")?.activate(null) }
+      }
+      null
+    }
 
     // The default load handler logs failed URLs. A failed pairing navigation can contain a token.
     val client = view.jbCefClient.cefClient
@@ -50,7 +66,13 @@ internal class T3CodeBrowser(
       override fun onLoadEnd(browser: CefBrowser, frame: CefFrame, httpStatusCode: Int) {
         if (!frame.isMain) return
         val success = httpStatusCode in 200..399
-        if (success) bridge.installFileLinks(frame)
+        if (success) {
+          bridge.installFileLinks(frame)
+          val url = frame.url
+          if (url != null && isT3Origin(url) && !terminalQuery.isDisposed) {
+            frame.executeJavaScript(terminalButtonScript(terminalQuery.inject("'$terminalRequest'")), url, 0)
+          }
+        }
         scope.launch { pageLoaded(success) }
       }
 
@@ -78,6 +100,18 @@ internal class T3CodeBrowser(
         return true
       }
     }, view.cefBrowser)
+    view.jbCefClient.addDisplayHandler(object : CefDisplayHandlerAdapter() {
+      override fun onCursorChange(browser: CefBrowser, cursorType: Int): Boolean {
+        val updateCursor = Runnable {
+          if (!view.isDisposed) {
+            browser.uiComponent.cursor = runCatching { Cursor(cursorType) }.getOrElse { Cursor.getDefaultCursor() }
+          }
+        }
+        if (SwingUtilities.isEventDispatchThread()) updateCursor.run()
+        else SwingUtilities.invokeLater(updateCursor)
+        return false
+      }
+    }, view.cefBrowser)
     view.cefBrowser.uiComponent.addFocusListener(object : FocusAdapter() {
       override fun focusLost(e: FocusEvent) {
         val now = System.nanoTime()
@@ -99,3 +133,22 @@ internal class T3CodeBrowser(
     private val REFRESH_INTERVAL_NANOS = 2.seconds.inWholeNanoseconds
   }
 }
+
+private fun terminalButtonScript(openTerminal: String): String = """
+  (() => {
+    if (window.lightJetTerminalButtonInstalled) return;
+    window.lightJetTerminalButtonInstalled = true;
+    const selector = '[data-panel-layout-controls] button[aria-label^="Toggle terminal drawer"]';
+    const intercept = event => {
+      if (!(event.target instanceof Element) || !event.target.closest(selector)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type === 'click') {
+        event.stopImmediatePropagation();
+        $openTerminal
+      }
+    };
+    document.addEventListener('pointerdown', intercept, true);
+    document.addEventListener('click', intercept, true);
+  })();
+""".trimIndent()

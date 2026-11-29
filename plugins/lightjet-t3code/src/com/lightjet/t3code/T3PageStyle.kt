@@ -83,6 +83,13 @@ internal fun t3PageStyleScript(): String {
     html, body {
       background: $background !important;
     }
+    [data-chat-header] [data-sidebar="trigger"] {
+      display: none !important;
+    }
+    /* Keep the breadcrumb space so hiding its contents leaves the panel controls in place. */
+    [data-chat-header] *:has([data-slot="workspace-breadcrumb-text"]):not(:has([data-panel-layout-controls])) {
+      visibility: hidden !important;
+    }
   """.trimIndent()
 
   return """
