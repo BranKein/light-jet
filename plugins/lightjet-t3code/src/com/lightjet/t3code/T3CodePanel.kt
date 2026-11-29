@@ -1,5 +1,6 @@
 package com.lightjet.t3code
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
@@ -44,16 +45,21 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   private val body = JPanel(BorderLayout())
   private val status = JLabel()
   private val openButton = JButton(T3CodeBundle.message("button.open.app"))
-  private val threadModel = DefaultListModel<T3Thread>()
+  private val threadModel = DefaultListModel<Row>()
   private val threadList = JBList(threadModel).apply {
     cellRenderer = ThreadRenderer()
     addMouseListener(object : MouseAdapter() {
       override fun mouseClicked(event: MouseEvent) {
-        if (event.button == MouseEvent.BUTTON1 && event.clickCount == 1) openSelectedThread()
+        if (event.button != MouseEvent.BUTTON1 || event.clickCount != 1) return
+        // Clicks below the last row must not open it.
+        val index = locationToIndex(event.point)
+        if (index >= 0 && getCellBounds(index, index)?.contains(event.point) == true) activate(model.getElementAt(index))
       }
     })
-    registerKeyboardAction({ openSelectedThread() }, KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED)
+    registerKeyboardAction({ selectedValue?.let(::activate) }, KeyStroke.getKeyStroke("ENTER"), WHEN_FOCUSED)
   }
+  private var threads: List<T3Thread> = emptyList()
+  private var settledExpanded = false
   private val threadScrollPane = JBScrollPane(threadList)
   private var state: T3Server.State? = null
   private var operation: Job? = null
@@ -163,10 +169,8 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
       showStatus(T3CodeBundle.message("status.threads.empty"), offerLaunch = true)
       return
     }
-    val selectedThreadId = threadList.selectedValue?.threadId
-    threadModel.clear()
-    threads.forEach(threadModel::addElement)
-    threadList.selectedIndex = threads.indexOfFirst { it.threadId == selectedThreadId }.takeIf { it >= 0 } ?: 0
+    this.threads = threads
+    fillRows()
     body.removeAll()
     body.add(threadScrollPane, BorderLayout.CENTER)
     body.revalidate()
@@ -174,8 +178,33 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     showProjectStatus()
   }
 
-  private fun openSelectedThread() {
-    threadList.selectedValue?.let { openThread(project, it) }
+  /** Active threads first, then settled ones under a header that starts collapsed, like the T3 sidebar. */
+  private fun fillRows() {
+    val selected = threadList.selectedValue
+    val (settled, active) = threads.partition { it.settled }
+    threadModel.clear()
+    active.forEach { threadModel.addElement(ThreadRow(it)) }
+    if (settled.isNotEmpty()) {
+      threadModel.addElement(SettledHeader(settled.size, settledExpanded))
+      if (settledExpanded) settled.forEach { threadModel.addElement(ThreadRow(it)) }
+    }
+    val index = (0 until threadModel.size).firstOrNull { sameRow(threadModel[it], selected) } ?: 0
+    threadList.selectedIndex = index
+  }
+
+  private fun sameRow(row: Row, other: Row?): Boolean = when (row) {
+    is ThreadRow -> other is ThreadRow && other.thread.threadId == row.thread.threadId
+    is SettledHeader -> other is SettledHeader
+  }
+
+  private fun activate(row: Row) {
+    when (row) {
+      is ThreadRow -> openThread(project, row.thread)
+      is SettledHeader -> {
+        settledExpanded = !settledExpanded
+        fillRows()
+      }
+    }
   }
 
   private fun showProjectStatus() {
@@ -198,15 +227,31 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     scope.cancel()
   }
 
-  private class ThreadRenderer : ColoredListCellRenderer<T3Thread>() {
-    override fun customizeCellRenderer(list: JList<out T3Thread>, value: T3Thread, index: Int, selected: Boolean, hasFocus: Boolean) {
-      icon = if (value.status == "running") AnimatedIcon.Default.INSTANCE else T3_CODE_ICON
-      append(value.title)
-      val detail = buildString {
-        append(value.status)
-        value.updatedAt?.let { append(" · ").append(DateFormatUtil.formatPrettyDateTime(it.toEpochMilli())) }
+  private sealed interface Row
+
+  private data class ThreadRow(val thread: T3Thread) : Row
+
+  private data class SettledHeader(val count: Int, val expanded: Boolean) : Row
+
+  private class ThreadRenderer : ColoredListCellRenderer<Row>() {
+    override fun customizeCellRenderer(list: JList<out Row>, value: Row, index: Int, selected: Boolean, hasFocus: Boolean) {
+      when (value) {
+        is SettledHeader -> {
+          icon = if (value.expanded) AllIcons.General.ArrowDown else AllIcons.General.ArrowRight
+          append(T3CodeBundle.message("thread.settled.header"), SimpleTextAttributes.GRAYED_BOLD_ATTRIBUTES)
+          append("  ${value.count}", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
+        }
+        is ThreadRow -> {
+          val thread = value.thread
+          icon = if (thread.status == "running") AnimatedIcon.Default.INSTANCE else T3_CODE_ICON
+          append(thread.title)
+          val detail = buildString {
+            append(thread.status)
+            thread.updatedAt?.let { append(" · ").append(DateFormatUtil.formatPrettyDateTime(it.toEpochMilli())) }
+          }
+          append("  $detail", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
+        }
       }
-      append("  $detail", SimpleTextAttributes.GRAYED_SMALL_ATTRIBUTES)
     }
   }
 

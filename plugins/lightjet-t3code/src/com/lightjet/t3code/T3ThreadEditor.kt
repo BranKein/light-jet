@@ -176,7 +176,8 @@ internal class T3ThreadEditor(
       return
     }
     pageReady = success
-    if (!success) showStatus(T3CodeBundle.message("status.load.failed"))
+    if (success) browser?.cefBrowser?.let { it.executeJavaScript(COLLAPSE_SIDEBAR_SCRIPT, it.url, 0) }
+    else showStatus(T3CodeBundle.message("status.load.failed"))
     deliverMentions()
   }
 
@@ -218,6 +219,20 @@ internal fun selectedT3ThreadEditor(project: Project): T3ThreadEditor? {
 private fun isAuthenticated(baseUrl: URI): Boolean = T3Server.isAuthenticated(baseUrl, browserCookies(baseUrl))
 
 private val PAIRING_LOCK = Mutex()
+
+/** The tool window already lists the threads, so the tab folds T3's own thread sidebar once it renders. */
+private const val COLLAPSE_SIDEBAR_SCRIPT = """
+(() => {
+  let tries = 0;
+  const timer = setInterval(() => {
+    const wrapper = document.querySelector('[data-slot="sidebar-wrapper"]');
+    if (wrapper || ++tries > 50) clearInterval(timer);
+    if (wrapper && wrapper.getAttribute('data-sidebar-state') === 'expanded') {
+      wrapper.querySelector('[data-sidebar="trigger"]')?.click();
+    }
+  }, 100);
+})();
+"""
 
 private fun browserCookies(baseUrl: URI): List<Pair<String, String>> = try {
   JBCefBrowserBase.getGlobalJBCefCookieManager().getCookies(baseUrl.toString(), true).get(2, TimeUnit.SECONDS).map { it.name to it.value }
