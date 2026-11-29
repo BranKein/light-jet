@@ -6,7 +6,7 @@ Dev는 설정·캐시·로그 폴더가 따로라서(`LightJetDev2026.2`), 처�
 
 ## 먼저
 
-- [ ] LightJet Dev > About에서 빌드 날짜가 **2026-11-29 16:14–16:17 (KST)** 사이인지 확인합니다 (16:10 이전이면 예전 빌드입니다). 다르면 여기서 멈추고 알려 주세요.
+- [ ] LightJet Dev > About에서 빌드 날짜가 **2026-11-29 16:31–16:34 (KST)** 사이인지 확인합니다 (16:30 이전이면 예전 빌드입니다). 다르면 여기서 멈추고 알려 주세요.
 - 참고: Dev를 처음 켜면 새 프로필이라 Import settings 화면이 뜹니다. 한 번 눌러 넘기면 다음부터는 안 뜹니다.
 - [ ] 평소 LightJet과 LightJet Dev를 동시에 켤 수 있는지, Dock에 아이콘이 두 개 뜨는지 확인합니다.
 - [ ] Dev를 껐다 켜도 평소 LightJet 창이 꺼지지 않는지 확인합니다.
@@ -61,6 +61,9 @@ Dev는 설정·캐시·로그 폴더가 따로라서(`LightJetDev2026.2`), 처�
 - [ ] /Users/yhkim/light-jet을 Dev로 열었을 때 **"Required plugins have not been loaded"** 알림이 뜨지 않습니다.
 - [ ] **"Plugins … are currently not installed"** 플러그인 추천 알림이 뜨지 않습니다.
 - [ ] **"Error loading project / Cannot load N facets"** 알림이 뜨지 않습니다. (LightJet에 없는 플러그인용 facet은 조용히 넘어갑니다. 설정 파일은 그대로 남습니다)
+- [ ] **"Repository library synchronization / No files have been downloaded"** 알림이 뜨지 않습니다. (프로젝트를 열 때 Maven 라이브러리를 내려받지 않습니다)
+- [ ] **"MAVEN_REPOSITORY is undefined"** 같은 경로 변수 알림이 뜨지 않습니다. (30초쯤 기다려 보세요)
+- [ ] Project 뷰에서 폴더 이름 옆에 굵은 **[intellij.xxx]** 모듈 이름이 붙지 않고 폴더 이름만 보입니다.
 
 ## 메모
 
