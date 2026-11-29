@@ -28,7 +28,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -80,9 +79,8 @@ internal class T3ThreadEditor(
   private var pairingLoaded: CompletableDeferred<Boolean>? = null
   private val pendingMentions = ArrayList<String>()
   private var pageUrl: String? = null
-  private var pendingSettle: (() -> Unit)? = null
-  private var settleNavigating = false
-  private var settleRefresh: Job? = null
+  private var pendingShortcut: String? = null
+  private var shortcutNavigating = false
 
   val isSettings: Boolean get() = file.threadId == null
 
@@ -123,10 +121,10 @@ internal class T3ThreadEditor(
     deliverMentions()
   }
 
-  fun settle(afterSettle: () -> Unit) {
-    if (isSettings || pendingSettle != null || settleRefresh?.isActive == true) return
-    pendingSettle = afterSettle
-    deliverSettle()
+  fun newThread() {
+    if (isSettings || pendingShortcut != null) return
+    pendingShortcut = "n"
+    deliverShortcut()
   }
 
   fun reload(pairAgain: Boolean = false) {
@@ -214,7 +212,7 @@ internal class T3ThreadEditor(
       showStatus(T3CodeBundle.message("status.load.failed"))
     }
     deliverMentions()
-    deliverSettle()
+    deliverShortcut()
   }
 
   private fun applyPageStyle() {
@@ -229,30 +227,26 @@ internal class T3ThreadEditor(
     if (browserSetup?.dropMention(mention) != true) copyMention(mention)
   }
 
-  private fun deliverSettle() {
-    val refresh = pendingSettle ?: return
+  private fun deliverShortcut() {
+    val key = pendingShortcut ?: return
     if (!pageReady) return
     val cef = browser?.cefBrowser ?: return
     val target = pageUrl ?: return
     val current = cef.url
     if (current.substringBefore('#').substringBefore('?') != target) {
-      if (settleNavigating) {
-        pendingSettle = null
-        settleNavigating = false
+      if (shortcutNavigating) {
+        pendingShortcut = null
+        shortcutNavigating = false
         return
       }
-      settleNavigating = true
+      shortcutNavigating = true
       pageReady = false
       cef.loadURL(target)
       return
     }
-    pendingSettle = null
-    settleNavigating = false
-    cef.executeJavaScript(settleShortcutScript(target), current, 0)
-    settleRefresh = scope.launch {
-      delay(1.seconds)
-      refresh()
-    }
+    pendingShortcut = null
+    shortcutNavigating = false
+    cef.executeJavaScript(shortcutScript(target, key), current, 0)
   }
 
   private fun copyMention(text: String) {
@@ -261,8 +255,8 @@ internal class T3ThreadEditor(
 
   private fun showStatus(message: String?) {
     if (message != null) {
-      pendingSettle = null
-      settleNavigating = false
+      pendingShortcut = null
+      shortcutNavigating = false
     }
     status.text = message
     status.isVisible = message != null
@@ -298,9 +292,10 @@ private fun isAuthenticated(baseUrl: URI): Boolean = T3Server.isAuthenticated(ba
 
 private val PAIRING_LOCK = Mutex()
 
-private fun settleShortcutScript(url: String): String {
+private fun shortcutScript(url: String, key: String): String {
   val modifier = if (SystemInfo.isMac) "metaKey" else "ctrlKey"
-  // T3 lazy-loads the thread route after the main document loads. Stop as soon as its handler consumes the toggle.
+  val code = JsonPrimitive("Key${key.uppercase()}")
+  // T3 lazy-loads the thread route after the main document loads. Stop when its handler consumes the shortcut.
   return """
     (() => {
       const target = new URL(${JsonPrimitive(url)});
@@ -310,7 +305,7 @@ private fun settleShortcutScript(url: String): String {
         const active = document.activeElement;
         if (active?.closest('[data-terminal-owner]')) active.blur();
         const event = new KeyboardEvent('keydown', {
-          key: 's', code: 'KeyS', $modifier: true, shiftKey: true, bubbles: true, cancelable: true
+          key: ${JsonPrimitive(key)}, code: $code, $modifier: true, bubbles: true, cancelable: true
         });
         if (document.dispatchEvent(event) && ++attempts < 10) setTimeout(dispatch, 100);
       };

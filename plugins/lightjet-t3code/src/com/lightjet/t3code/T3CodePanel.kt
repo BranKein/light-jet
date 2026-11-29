@@ -1,6 +1,8 @@
 package com.lightjet.t3code
 
 import com.intellij.icons.AllIcons
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
@@ -8,15 +10,20 @@ import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
 import com.intellij.openapi.actionSystem.UiDataProvider
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.PopupHandler
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
+import com.intellij.ui.scale.JBUIScale
 import com.intellij.util.text.DateFormatUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,18 +37,22 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import com.intellij.ui.scale.JBUIScale
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.jetbrains.annotations.Nls
 import java.awt.BorderLayout
 import java.awt.Component
 import java.awt.FlowLayout
 import java.awt.Insets
 import java.awt.Point
+import java.awt.datatransfer.StringSelection
 import java.awt.event.ActionListener
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
@@ -50,6 +61,7 @@ import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JList
+import javax.swing.JMenu
 import javax.swing.JMenuItem
 import javax.swing.JPanel
 import javax.swing.JPopupMenu
@@ -291,21 +303,84 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     if (index < 0) return
     val thread = (list.model.getElementAt(index) as? ThreadRow)?.thread ?: return
     list.selectedIndex = index
-    val label = if (thread.settled) T3CodeBundle.message("thread.unsettle") else T3CodeBundle.message("thread.settle")
-    val item = JMenuItem(label)
-    item.addActionListener {
-      val file = openThread(project, thread)
-      val editor = FileEditorManager.getInstance(project).getSelectedEditor(file) as? T3ThreadEditor
-      editor?.settle {
-        scope.launch {
+
+    val pin = if (thread.pinned) "thread.unpin" else "thread.pin"
+    val settle = if (thread.settled) "thread.unsettle" else "thread.settle"
+    JPopupMenu().apply {
+      add(menuItem(T3CodeBundle.message("thread.new")) {
+        val file = openThread(project, thread)
+        val editor = FileEditorManager.getInstance(project).getSelectedEditor(file) as? T3ThreadEditor
+        editor?.newThread()
+      })
+      add(menuItem(T3CodeBundle.message(pin)) { dispatchThreadCommand(thread, pin) })
+      add(menuItem(T3CodeBundle.message(settle)) {
+        dispatchThreadCommand(thread, settle) {
+          if (thread.settled) put("reason", "user")
+        }
+      })
+      addSeparator()
+      add(menuItem(T3CodeBundle.message("thread.rename")) { renameThread(thread) })
+      add(menuItem(T3CodeBundle.message("thread.regenerate.title")) {
+        dispatchThreadCommand(thread, "thread.metadata.update") { put("regenerateTitle", true) }
+      })
+      add(menuItem(T3CodeBundle.message("thread.mark.unread")) { dispatchThreadCommand(thread, "thread.mark-unread") })
+      addSeparator()
+      add(JMenu(T3CodeBundle.message("thread.copy")).apply {
+        add(menuItem(T3CodeBundle.message("thread.copy.id")) { copy(thread.threadId) })
+        thread.link?.let { link -> add(menuItem(T3CodeBundle.message("thread.copy.link")) { copy(link) }) }
+      })
+      add(menuItem(T3CodeBundle.message("action.LightJet.T3Code.Settings.text"), ::openSettings))
+      addSeparator()
+      add(menuItem(T3CodeBundle.message("thread.archive")) { dispatchThreadCommand(thread, "thread.archive") })
+      add(menuItem(T3CodeBundle.message("thread.delete")) { deleteThread(thread) })
+      show(list, x, y)
+    }
+  }
+
+  private fun menuItem(@Nls text: String, action: () -> Unit): JMenuItem =
+    JMenuItem(text).apply { addActionListener { action() } }
+
+  private fun copy(text: String) {
+    CopyPasteManager.getInstance().setContents(StringSelection(text))
+  }
+
+  private fun renameThread(thread: T3Thread) {
+    val title = Messages.showInputDialog(
+      project, T3CodeBundle.message("thread.rename.prompt"), T3CodeBundle.message("thread.rename.title"),
+      null, thread.title, null,
+    ) ?: return
+    if (title.isBlank() || title == thread.title) return
+    dispatchThreadCommand(thread, "thread.metadata.update") { put("title", title) }
+  }
+
+  private fun deleteThread(thread: T3Thread) {
+    val confirmed = Messages.showYesNoDialog(
+      project, T3CodeBundle.message("thread.delete.prompt", thread.title), T3CodeBundle.message("thread.delete.title"),
+      T3CodeBundle.message("thread.delete.confirm"), Messages.getCancelButton(), Messages.getWarningIcon(),
+    )
+    if (confirmed == Messages.YES) dispatchThreadCommand(thread, "thread.delete")
+  }
+
+  private fun dispatchThreadCommand(thread: T3Thread, type: String, fields: JsonObjectBuilder.() -> Unit = {}) {
+    val command = buildJsonObject {
+      put("type", type)
+      put("commandId", UUID.randomUUID().toString())
+      put("threadId", thread.threadId)
+      fields()
+    }
+    scope.launch {
+      when (val result = service<T3Commands>().dispatch(command)) {
+        T3Commands.Result.Success -> {
           operation?.join()
           reload()
         }
+        is T3Commands.Result.Failure -> NotificationGroupManager.getInstance().getNotificationGroup("LightJet T3 Code")
+          .createNotification(
+            T3CodeBundle.message("thread.command.failed.title"),
+            StringUtil.escapeXmlEntities(result.message),
+            NotificationType.ERROR,
+          ).notify(project)
       }
-    }
-    JPopupMenu().apply {
-      add(item)
-      show(list, x, y)
     }
   }
 

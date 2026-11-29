@@ -62,7 +62,8 @@ internal object T3Cli {
         val pinned = (thread["pinned"] as? JsonPrimitive)?.booleanOrNull ?: false
         val settled = (thread["settled"] as? JsonPrimitive)?.booleanOrNull ?: false
         val projectId = (thread["projectId"] as? JsonPrimitive)?.contentOrNull
-        T3Thread(threadId, title, status, updatedAt, parentThreadId, pinned, settled, projectId)
+        val link = (thread["link"] as? JsonPrimitive)?.contentOrNull
+        T3Thread(threadId, title, status, updatedAt, parentThreadId, pinned, settled, projectId, link)
       }
     }
     catch (_: Exception) {
@@ -104,4 +105,5 @@ internal data class T3Thread(
   val pinned: Boolean,
   val settled: Boolean = false,
   val projectId: String? = null,
+  val link: String? = null,
 )
