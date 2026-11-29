@@ -1,7 +1,11 @@
 package com.lightjet.t3code
 
+import com.intellij.ide.ui.LafManagerListener
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.editor.colors.EditorColorsListener
+import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorPolicy
@@ -74,6 +78,9 @@ internal class T3ThreadEditor(
   private val pendingMentions = ArrayList<String>()
 
   init {
+    val connection = ApplicationManager.getApplication().messageBus.connect(this)
+    connection.subscribe(LafManagerListener.TOPIC, LafManagerListener { scope.launch { applyPageStyle() } })
+    connection.subscribe(EditorColorsManager.TOPIC, EditorColorsListener { scope.launch { applyPageStyle() } })
     if (JBCefApp.isSupported()) scope.launch { loadThread() }
     else showStatus(T3CodeBundle.message("status.jcef.unavailable"))
   }
@@ -160,6 +167,7 @@ internal class T3ThreadEditor(
     }
     val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = false }, ::pageLoaded)
     val view = setup.create(this, url)
+    view.setPageBackgroundColor(EditorColorsManager.getInstance().globalScheme.defaultBackground.toCssColor())
     browserSetup = setup
     browser = view
     body.removeAll()
@@ -176,9 +184,19 @@ internal class T3ThreadEditor(
       return
     }
     pageReady = success
-    if (success) browser?.cefBrowser?.let { it.executeJavaScript(COLLAPSE_SIDEBAR_SCRIPT, it.url, 0) }
-    else showStatus(T3CodeBundle.message("status.load.failed"))
+    if (success) {
+      browser?.cefBrowser?.let { it.executeJavaScript(COLLAPSE_SIDEBAR_SCRIPT, it.url, 0) }
+      applyPageStyle()
+    }
+    else {
+      showStatus(T3CodeBundle.message("status.load.failed"))
+    }
     deliverMentions()
+  }
+
+  private fun applyPageStyle() {
+    if (!pageReady) return
+    browser?.cefBrowser?.let { it.executeJavaScript(t3PageStyleScript(), it.url, 0) }
   }
 
   private fun deliverMentions() {
