@@ -738,6 +738,10 @@ The refresh itself is toggled by (Preferences | Appearance &amp; Behavior | Syst
 
     <bundledColorScheme id="Islands Dark" path="/themes/islands/IslandSchemeDark.xml"/>
 
+    <!-- LightJet: default dark theme, adapted from Material Theme UI Lite (MIT); see themes/lightjet/LICENSE-material-theme-ui-lite.txt -->
+    <themeProvider id="LightJet GitHub Dark" path="/themes/lightjet/GitHubDark.theme.json" targetUi="new"/>
+    <bundledColorScheme id="GitHub Dark (LightJet)" path="/themes/lightjet/GitHubDarkScheme.xml"/>
+
     <themeProvider id="Islands Dark" path="/themes/islands/ManyIslandsDark.theme.json" targetUi="islands"/>
     <themeProvider id="Islands Light" path="/themes/islands/ManyIslandsLight.theme.json" targetUi="islands"/>
     <themeProvider id="Islands Darcula" path="/themes/islands/ManyIslandsDarcula.theme.json" targetUi="islands"/>

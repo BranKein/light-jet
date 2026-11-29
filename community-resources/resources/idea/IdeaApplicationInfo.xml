@@ -6,6 +6,7 @@
   <icon svg="/lightjet.svg" svg-small="/lightjet_16.svg"/>
   <icon-eap svg="/lightjet.svg" svg-small="/lightjet_16.svg"/>
   <names product="LightJet" fullname="LightJet" script="idea"/>
+  <default-laf dark="LightJet GitHub Dark"/>
 
   <essential-plugin>com.intellij.java</essential-plugin>
   <essential-plugin>com.intellij.java.ide</essential-plugin>
