@@ -268,6 +268,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
       return
     }
     this.groups = groups
+    syncThreadTabTitles(project, groups.flatMap { it.threads })
     fillRows()
     body.removeAll()
     body.add(threadScrollPane, BorderLayout.CENTER)

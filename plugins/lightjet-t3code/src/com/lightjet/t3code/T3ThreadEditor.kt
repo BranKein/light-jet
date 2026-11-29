@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.FileEditorPolicy
 import com.intellij.openapi.fileEditor.FileEditorProvider
 import com.intellij.openapi.fileEditor.FileEditorState
@@ -123,6 +124,7 @@ internal class T3ThreadEditor(
 
   fun newThread() {
     if (isSettings || pendingShortcut != null) return
+    // T3's "Chat: New Local" (mod+shift+n) starts a draft in the current thread's project; mod+n opens a project picker.
     pendingShortcut = "n"
     deliverShortcut()
   }
@@ -268,6 +270,17 @@ internal class T3ThreadEditor(
   }
 }
 
+/** Keeps open thread tabs titled like the list, e.g. after a rename here or in the T3 app. */
+internal fun syncThreadTabTitles(project: Project, threads: Collection<T3Thread>) {
+  val titles = threads.associate { it.threadId to it.title }
+  val manager = FileEditorManager.getInstance(project) as? FileEditorManagerEx ?: return
+  for (file in manager.openFiles.filterIsInstance<T3ThreadVirtualFile>()) {
+    val title = titles[file.threadId]?.takeIf { it.isNotBlank() && it != file.name } ?: continue
+    file.rename(null, title)
+    manager.updateFilePresentation(file)
+  }
+}
+
 internal fun openThread(project: Project, thread: T3Thread): T3ThreadVirtualFile =
   openT3Tab(project, thread.threadId, thread.title.ifBlank { T3CodeBundle.message("thread.default.title") })
 
@@ -305,7 +318,7 @@ private fun shortcutScript(url: String, key: String): String {
         const active = document.activeElement;
         if (active?.closest('[data-terminal-owner]')) active.blur();
         const event = new KeyboardEvent('keydown', {
-          key: ${JsonPrimitive(key)}, code: $code, $modifier: true, bubbles: true, cancelable: true
+          key: ${JsonPrimitive(key.uppercase())}, code: $code, $modifier: true, shiftKey: true, bubbles: true, cancelable: true
         });
         if (document.dispatchEvent(event) && ++attempts < 10) setTimeout(dispatch, 100);
       };
