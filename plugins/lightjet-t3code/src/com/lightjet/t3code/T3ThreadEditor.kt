@@ -326,7 +326,7 @@ internal fun openT3Settings(project: Project) {
   openT3Tab(project, null, T3CodeBundle.message("action.LightJet.T3Code.Settings.text"))
 }
 
-private fun openT3Tab(project: Project, threadId: String?, title: String): T3ThreadVirtualFile {
+internal fun openT3Tab(project: Project, threadId: String?, title: String): T3ThreadVirtualFile {
   val manager = FileEditorManager.getInstance(project)
   val existing = manager.openFiles.filterIsInstance<T3ThreadVirtualFile>().firstOrNull { !it.isDraft && it.threadId == threadId }
   val file = existing ?: T3ThreadVirtualFile(threadId, title)

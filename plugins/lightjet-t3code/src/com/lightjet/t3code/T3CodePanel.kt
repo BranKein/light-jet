@@ -81,6 +81,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   private val body = JPanel(BorderLayout())
   private val status = JLabel()
   private val openButton = JButton(T3CodeBundle.message("button.open.app"))
+  private val newThreadButton = JButton(T3CodeBundle.message("thread.new"))
   private val threadModel = DefaultListModel<Row>()
   private val threadList = object : JBList<Row>(threadModel) {
     override fun getScrollableTracksViewportWidth(): Boolean = true
@@ -127,11 +128,12 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   private val threadScrollPane = JBScrollPane(threadList)
   private var state: T3Server.State? = null
   private var operation: Job? = null
+  private var creation: Job? = null
   private var autoStartAttempted = false
 
   val canReload: Boolean get() = operation?.isActive != true
   val canPair: Boolean get() = state is T3Server.State.Ready
-  val canNewThread: Boolean get() = canPair && groups.firstOrNull()?.threads?.isNotEmpty() == true
+  val canNewThread: Boolean get() = canPair && creation?.isActive != true
   val canOpenApp: Boolean get() = operation?.isActive != true && state != null && state != T3Server.State.NotInstalled
 
   init {
@@ -143,6 +145,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     add(body, BorderLayout.CENTER)
     add(status, BorderLayout.SOUTH)
     openButton.addActionListener { openApp() }
+    newThreadButton.addActionListener { newThread() }
 
     ApplicationManager.getApplication().messageBus.connect(this).subscribe(T3_THREAD_TAB_REBOUND, Runnable { reload() })
     reload()
@@ -208,9 +211,34 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
   }
 
   fun newThread() {
-    if (!canPair) return
-    groups.firstOrNull()?.threads?.maxWithOrNull(compareBy { it.updatedAt })?.let(::openDraft)
+    if (!canNewThread) return
+    latestRootThread()?.let { return openDraft(it) }
+    val projectPath = project.basePath ?: return notifyThreadCommandFailure(T3CodeBundle.message("thread.create.project.missing"))
+    newThreadButton.isEnabled = false
+    creation = scope.launch {
+      try {
+        operation?.join()
+        if (!canPair) return@launch
+        latestRootThread()?.let { return@launch openDraft(it) }
+        val threadId = UUID.randomUUID().toString()
+        val title = T3CodeBundle.message("thread.new")
+        when (val result = service<T3Commands>().createThread(projectPath, threadId, title)) {
+          T3Commands.Result.Success -> {
+            operation?.join()
+            reload()
+            openT3Tab(project, threadId, title)
+            operation?.join()
+          }
+          is T3Commands.Result.Failure -> notifyThreadCommandFailure(result.message)
+        }
+      }
+      finally {
+        newThreadButton.isEnabled = true
+      }
+    }
   }
+
+  private fun latestRootThread(): T3Thread? = groups.firstOrNull()?.threads?.maxWithOrNull(compareBy { it.updatedAt })
 
   private fun openDraft(thread: T3Thread) = openDraftTab(project, thread)
 
@@ -285,7 +313,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   private fun showThreads(groups: List<ThreadGroup>) {
     if (groups.all { it.threads.isEmpty() }) {
-      showStatus(T3CodeBundle.message("status.threads.empty"), offerLaunch = true)
+      showStatus(T3CodeBundle.message("status.threads.empty"), offerLaunch = true, offerNewThread = true)
       return
     }
     this.groups = groups
@@ -413,14 +441,18 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
           operation?.join()
           reload()
         }
-        is T3Commands.Result.Failure -> NotificationGroupManager.getInstance().getNotificationGroup("LightJet T3 Code")
-          .createNotification(
-            T3CodeBundle.message("thread.command.failed.title"),
-            StringUtil.escapeXmlEntities(result.message),
-            NotificationType.ERROR,
-          ).notify(project)
+        is T3Commands.Result.Failure -> notifyThreadCommandFailure(result.message)
       }
     }
+  }
+
+  private fun notifyThreadCommandFailure(message: String) {
+    NotificationGroupManager.getInstance().getNotificationGroup("LightJet T3 Code")
+      .createNotification(
+        T3CodeBundle.message("thread.command.failed.title"),
+        StringUtil.escapeXmlEntities(message),
+        NotificationType.ERROR,
+      ).notify(project)
   }
 
   private fun showProjectStatus() {
@@ -428,13 +460,16 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     status.isVisible = status.text != null
   }
 
-  private fun showStatus(@Nls message: String?, offerLaunch: Boolean = false) {
+  private fun showStatus(@Nls message: String?, offerLaunch: Boolean = false, offerNewThread: Boolean = false) {
     groups = emptyList()
     status.text = message
     status.isVisible = message != null
     body.removeAll()
-    if (offerLaunch) {
-      body.add(JPanel(FlowLayout(FlowLayout.LEADING)).apply { add(openButton) }, BorderLayout.NORTH)
+    if (offerLaunch || offerNewThread) {
+      body.add(JPanel(FlowLayout(FlowLayout.LEADING)).apply {
+        if (offerLaunch) add(openButton)
+        if (offerNewThread) add(newThreadButton)
+      }, BorderLayout.NORTH)
     }
     body.revalidate()
     body.repaint()
