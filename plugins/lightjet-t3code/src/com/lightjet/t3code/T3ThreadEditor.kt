@@ -17,6 +17,7 @@ import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.util.Key
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
@@ -27,6 +28,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -34,6 +36,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
 import java.awt.BorderLayout
 import java.beans.PropertyChangeListener
 import java.net.URI
@@ -47,7 +50,7 @@ import javax.swing.JPanel
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-internal class T3ThreadVirtualFile(val threadId: String, title: String) : LightVirtualFile(title, T3_THREAD_FILE_TYPE, "")
+internal class T3ThreadVirtualFile(val threadId: String?, title: String) : LightVirtualFile(title, T3_THREAD_FILE_TYPE, "")
 
 internal class T3ThreadEditorProvider : FileEditorProvider, DumbAware {
   override fun accept(project: Project, file: VirtualFile): Boolean = file is T3ThreadVirtualFile
@@ -76,12 +79,18 @@ internal class T3ThreadEditor(
   private var forcePairing = false
   private var pairingLoaded: CompletableDeferred<Boolean>? = null
   private val pendingMentions = ArrayList<String>()
+  private var pageUrl: String? = null
+  private var pendingSettle: (() -> Unit)? = null
+  private var settleNavigating = false
+  private var settleRefresh: Job? = null
+
+  val isSettings: Boolean get() = file.threadId == null
 
   init {
     val connection = ApplicationManager.getApplication().messageBus.connect(this)
     connection.subscribe(LafManagerListener.TOPIC, LafManagerListener { scope.launch { applyPageStyle() } })
     connection.subscribe(EditorColorsManager.TOPIC, EditorColorsListener { scope.launch { applyPageStyle() } })
-    if (JBCefApp.isSupported()) scope.launch { loadThread() }
+    if (JBCefApp.isSupported()) scope.launch { loadPage() }
     else showStatus(T3CodeBundle.message("status.jcef.unavailable"))
   }
 
@@ -106,7 +115,7 @@ internal class T3ThreadEditor(
   override fun getFile(): VirtualFile = file
 
   override fun selectNotify() {
-    project.putUserData(LAST_THREAD_EDITOR, this)
+    if (!isSettings) project.putUserData(LAST_THREAD_EDITOR, this)
   }
 
   fun addMention(text: String) {
@@ -114,23 +123,33 @@ internal class T3ThreadEditor(
     deliverMentions()
   }
 
+  fun settle(afterSettle: () -> Unit) {
+    if (isSettings || pendingSettle != null || settleRefresh?.isActive == true) return
+    pendingSettle = afterSettle
+    deliverSettle()
+  }
+
   fun reload(pairAgain: Boolean = false) {
     forcePairing = pairAgain
     pageReady = false
-    scope.launch { loadThread() }
+    scope.launch { loadPage() }
   }
 
-  private suspend fun loadThread() {
+  private suspend fun loadPage() {
     when (val server = withContext(Dispatchers.IO) { T3Server.discover() }) {
       T3Server.State.NotInstalled -> showStatus(T3CodeBundle.message("status.not.installed"))
       T3Server.State.NotRunning -> showStatus(T3CodeBundle.message("status.not.running"))
       is T3Server.State.Ready -> {
-        val environmentId = withContext(Dispatchers.IO) { T3Server.environmentId(server.baseUrl) }
-        if (environmentId == null) {
-          showStatus(T3CodeBundle.message("status.environment.not.found"))
-          return
+        val threadId = file.threadId
+        val url = if (threadId == null) server.baseUrl.resolve("/settings").toString()
+        else {
+          val environmentId = withContext(Dispatchers.IO) { T3Server.environmentId(server.baseUrl) }
+          if (environmentId == null) {
+            showStatus(T3CodeBundle.message("status.environment.not.found"))
+            return
+          }
+          threadUrl(server.baseUrl, environmentId, threadId)
         }
-        val url = threadUrl(server.baseUrl, environmentId, file.threadId)
         val paired = PAIRING_LOCK.withLock {
           val authenticated = !forcePairing && withContext(Dispatchers.IO) { isAuthenticated(server.baseUrl) }
           forcePairing = false
@@ -140,6 +159,7 @@ internal class T3ThreadEditor(
           showStatus(T3CodeBundle.message("status.pairing.failed"))
           return
         }
+        pageUrl = url
         showBrowser(url, server.baseUrl)
       }
     }
@@ -185,13 +205,16 @@ internal class T3ThreadEditor(
     }
     pageReady = success
     if (success) {
-      browser?.cefBrowser?.let { it.executeJavaScript(COLLAPSE_SIDEBAR_SCRIPT, it.url, 0) }
+      if (!isSettings) {
+        browser?.cefBrowser?.let { it.executeJavaScript(COLLAPSE_SIDEBAR_SCRIPT, it.url, 0) }
+      }
       applyPageStyle()
     }
     else {
       showStatus(T3CodeBundle.message("status.load.failed"))
     }
     deliverMentions()
+    deliverSettle()
   }
 
   private fun applyPageStyle() {
@@ -206,11 +229,41 @@ internal class T3ThreadEditor(
     if (browserSetup?.dropMention(mention) != true) copyMention(mention)
   }
 
+  private fun deliverSettle() {
+    val refresh = pendingSettle ?: return
+    if (!pageReady) return
+    val cef = browser?.cefBrowser ?: return
+    val target = pageUrl ?: return
+    val current = cef.url
+    if (current.substringBefore('#').substringBefore('?') != target) {
+      if (settleNavigating) {
+        pendingSettle = null
+        settleNavigating = false
+        return
+      }
+      settleNavigating = true
+      pageReady = false
+      cef.loadURL(target)
+      return
+    }
+    pendingSettle = null
+    settleNavigating = false
+    cef.executeJavaScript(settleShortcutScript(target), current, 0)
+    settleRefresh = scope.launch {
+      delay(1.seconds)
+      refresh()
+    }
+  }
+
   private fun copyMention(text: String) {
     com.intellij.openapi.ide.CopyPasteManager.getInstance().setContents(java.awt.datatransfer.StringSelection(text))
   }
 
   private fun showStatus(message: String?) {
+    if (message != null) {
+      pendingSettle = null
+      settleNavigating = false
+    }
     status.text = message
     status.isVisible = message != null
   }
@@ -221,11 +274,18 @@ internal class T3ThreadEditor(
   }
 }
 
-internal fun openThread(project: Project, thread: T3Thread): T3ThreadVirtualFile {
+internal fun openThread(project: Project, thread: T3Thread): T3ThreadVirtualFile =
+  openT3Tab(project, thread.threadId, thread.title.ifBlank { T3CodeBundle.message("thread.default.title") })
+
+internal fun openT3Settings(project: Project) {
+  openT3Tab(project, null, T3CodeBundle.message("action.LightJet.T3Code.Settings.text"))
+}
+
+private fun openT3Tab(project: Project, threadId: String?, title: String): T3ThreadVirtualFile {
   val manager = FileEditorManager.getInstance(project)
-  val existing = manager.openFiles.filterIsInstance<T3ThreadVirtualFile>().firstOrNull { it.threadId == thread.threadId }
-  val file = existing ?: T3ThreadVirtualFile(thread.threadId, thread.title.ifBlank { T3CodeBundle.message("thread.default.title") })
-  manager.openFile(file, true)
+  val existing = manager.openFiles.filterIsInstance<T3ThreadVirtualFile>().firstOrNull { it.threadId == threadId }
+  val file = existing ?: T3ThreadVirtualFile(threadId, title)
+  manager.openFile(file, true, threadId == null)
   return file
 }
 
@@ -237,6 +297,27 @@ internal fun selectedT3ThreadEditor(project: Project): T3ThreadEditor? {
 private fun isAuthenticated(baseUrl: URI): Boolean = T3Server.isAuthenticated(baseUrl, browserCookies(baseUrl))
 
 private val PAIRING_LOCK = Mutex()
+
+private fun settleShortcutScript(url: String): String {
+  val modifier = if (SystemInfo.isMac) "metaKey" else "ctrlKey"
+  // T3 lazy-loads the thread route after the main document loads. Stop as soon as its handler consumes the toggle.
+  return """
+    (() => {
+      const target = new URL(${JsonPrimitive(url)});
+      let attempts = 0;
+      const dispatch = () => {
+        if (location.origin !== target.origin || location.pathname !== target.pathname) return;
+        const active = document.activeElement;
+        if (active?.closest('[data-terminal-owner]')) active.blur();
+        const event = new KeyboardEvent('keydown', {
+          key: 's', code: 'KeyS', $modifier: true, shiftKey: true, bubbles: true, cancelable: true
+        });
+        if (document.dispatchEvent(event) && ++attempts < 10) setTimeout(dispatch, 100);
+      };
+      dispatch();
+    })();
+  """.trimIndent()
+}
 
 /** The tool window already lists the threads, so the tab folds T3's own thread sidebar once it renders. */
 private const val COLLAPSE_SIDEBAR_SCRIPT = """
