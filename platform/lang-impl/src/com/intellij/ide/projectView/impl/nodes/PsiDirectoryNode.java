@@ -80,7 +80,8 @@ public class PsiDirectoryNode extends BasePsiNode<PsiDirectory> implements Navig
   }
 
   protected boolean shouldShowModuleName() {
-    return !PlatformUtils.isCidr();
+    // LightJet: show plain folder names, never "[module.name]" next to content roots
+    return false;
   }
 
   protected boolean shouldShowSourcesRoot() {

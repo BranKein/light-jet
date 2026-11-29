@@ -1,7 +1,6 @@
 // Copyright 2000-2023 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.ide.startup
 
-import com.intellij.configurationStore.checkUnknownMacros
 import com.intellij.ide.IdeCoreBundle
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ApplicationNamesInfo
@@ -28,7 +27,7 @@ internal class CheckProjectActivity : ProjectActivity {
 
   override suspend fun execute(project: Project) {
     delay(30.seconds)
-    checkUnknownMacros(project = project, notify = true)
+    // LightJet: no "Path variable is undefined" notification on project open
     checkProjectRoots(project)
   }
 
