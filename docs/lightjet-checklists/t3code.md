@@ -2,11 +2,11 @@
 
 설치된 앱: **/Applications/LightJet Dev.app** (개발용, 커밋 `git log -1` 기준 최신). 평소 쓰는 LightJet.app은 그대로 둡니다.
 Dev는 설정·캐시·로그 폴더가 따로라서(`LightJetDev2026.2`), 처음 열면 새 설치처럼 보입니다.
-테스트 프로젝트: 평소 쓰는 프로젝트(예: yometeku). T3 Code 데스크톱 앱을 켜 둔 상태에서 확인합니다.
+테스트 프로젝트: 평소 쓰는 프로젝트(예: yometeku). T3 Code 데스크톱 앱을 켜 둔 상태에서 확인합니다 ("T3 앱 없이 쓰기" 칸만 예외).
 
 ## 먼저
 
-- [ ] LightJet Dev > About에서 빌드 날짜가 **2026-11-29 22:03–22:14 (KST)** 사이인지 확인합니다 (22:03 이전이면 예전 빌드입니다). 다르면 여기서 멈추고 알려 주세요.
+- [ ] LightJet Dev > About에서 빌드 날짜가 **2026-11-29 22:55–23:05 (KST)** 사이인지 확인합니다 (22:55 이전이면 예전 빌드입니다). 다르면 여기서 멈추고 알려 주세요.
 - 참고: Dev를 처음 켜면 새 프로필이라 Import settings 화면이 뜹니다. 한 번 눌러 넘기면 다음부터는 안 뜹니다.
 - [ ] 평소 LightJet과 LightJet Dev를 동시에 켤 수 있는지, Dock에 아이콘이 두 개 뜨는지 확인합니다.
 - [ ] Dev를 껐다 켜도 평소 LightJet 창이 꺼지지 않는지 확인합니다.
@@ -49,6 +49,17 @@ Dev는 설정·캐시·로그 폴더가 따로라서(`LightJetDev2026.2`), 처�
 - [ ] T3 앱에서 새 스레드를 만들거나 제목이 바뀌면 10초 안에 목록에 반영됩니다. Reload 버튼을 누르면 바로 반영됩니다.
 - [ ] 스레드가 없는 프로젝트에서는 "No T3 threads for this project yet."와 "Open T3 Code" 버튼이 보입니다.
 - [ ] T3 Code 앱을 끈 상태로 열면 "T3 Code is not running"과 "Open T3 Code" 버튼이 보이고, 버튼을 누르면 앱이 켜지며 목록으로 바뀝니다.
+
+## T3 앱 없이 쓰기 (서버 자동 시작, 백그라운드 서비스)
+
+- [ ] **Settings > Tools > T3 Code** 화면이 있고, "Start the T3 server automatically…" 체크박스(기본 켜짐), Background service 상태 줄과 Refresh 링크, **Install / Uninstall background service** 버튼, 그리고 아래에 데스크톱 앱 경고 문구가 보입니다. 상태는 지금 "not installed"로 나와야 합니다.
+- [ ] T3 데스크톱 앱을 **끈** 상태로 Dev를 켜고 T3 Code 도구 창을 열면, "Starting…" 뒤 30초 안에 **앱 없이** 스레드 목록이 뜹니다. 스레드 탭도 열리고 대화가 됩니다.
+- [ ] 그 상태에서 ⋮ > **Open T3 Code**를 누르면 LightJet이 띄운 서버를 끄고 T3 앱이 정상으로 열립니다 (오류 창 없이).
+- [ ] 앱을 끈 채 서버만 돌던 상태에서 Dev를 종료하면, 그 뒤 T3 앱을 직접 켜도 "background service is using this T3 home" 오류 없이 열립니다.
+- [ ] 체크박스를 끄고 Dev를 다시 켜면(T3 앱도 꺼진 상태) 서버를 띄우지 않고 "T3 Code is not running"과 Open T3 Code 버튼이 보입니다. 확인 뒤 다시 켜 두세요.
+- [ ] **서비스 설치(이 Mac):** T3 앱을 끈 뒤 Settings > Tools > T3 Code에서 **Install background service**를 누르면 잠시 뒤 상태가 설치됨/실행 중으로 바뀝니다. 그 뒤 Dev를 껐다 켜도 T3 Code 도구 창이 바로 목록을 보여 줍니다. 실패하면 오류 창 내용을 알려 주세요.
+- [ ] 참고: 서비스가 도는 동안 T3 데스크톱 앱은 열리지 않습니다. 앱을 다시 쓰려면 같은 화면에서 **Uninstall background service**를 누릅니다.
+
 - [ ] 아직 Dev로 연 적 없는 프로젝트를 처음 열면 **T3 Code 도구 창이 열린 상태**로 시작합니다. 한 번 닫으면 다음부터는 닫힌 채로 열립니다 (이미 열어 본 프로젝트도 이번 빌드에서 한 번은 열린 채로 시작합니다).
 - [ ] /Users/yhkim/IdeaProjects/cheers를 열면 목록이 **cheers / cheers-be / cheers-fe** 머리줄로 나뉘고, 각 머리줄 아래에 그 프로젝트의 스레드가 조금 들여써서 보입니다. 머리줄을 한 번 클릭하면 접히고 다시 누르면 펼쳐집니다.
 - [ ] 하위 폴더 프로젝트의 스레드도 더블클릭하면 에디터 탭으로 열립니다.
