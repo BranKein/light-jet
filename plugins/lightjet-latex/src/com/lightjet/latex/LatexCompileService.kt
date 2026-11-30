@@ -124,7 +124,7 @@ internal class LatexCompileService(private val project: Project, private val sco
         failure(LatexBundle.message("compile.error.tool.not.found", compiler.tool.executable))
       }
       else {
-        val out = Files.createDirectories(main.parent.resolve("out"))
+        val out = Files.createDirectories(latexOutputDir(main))
         val extraArgs = service<LatexSettings>().getState().extraArgs.orEmpty()
         val command = compiler.commandLine(executable.path, main, out, extraArgs)
         if (compiler.tool == LatexTool.LATEXMK) toolchain.addTexPath(command, executable.path)

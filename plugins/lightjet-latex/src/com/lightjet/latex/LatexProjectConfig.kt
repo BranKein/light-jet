@@ -4,7 +4,6 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -16,7 +15,6 @@ import java.nio.file.Path
 internal data class LatexProjectEdit(
   val name: String? = null,
   val compilerId: String? = null,
-  val hidden: Boolean = false,
 ) {
   val compiler: LatexCompiler?
     get() = LatexCompiler.entries.firstOrNull { it.id == compilerId }
@@ -36,8 +34,7 @@ internal fun readLatexProjectConfig(root: Path, text: String): Map<Path, LatexPr
       val entry = element.jsonObject
       val main = entry.string("main") ?: throw IllegalArgumentException("Missing main")
       val path = resolveLatexPath(root, main)?.takeIf(Path::isLatexSource) ?: throw IllegalArgumentException("Invalid main")
-      val ignore = entry["ignore"]?.jsonPrimitive?.boolean ?: false
-      put(path, LatexProjectEdit(entry.string("name"), entry.string("compiler"), ignore))
+      put(path, LatexProjectEdit(entry.string("name"), entry.string("compiler")))
     }
   }
 }
@@ -56,7 +53,6 @@ internal fun writeLatexProjectConfig(root: Path, entries: Map<Path, LatexProject
           put("main", root.relativize(main).joinToString("/"))
           entry.name?.let { put("name", it) }
           entry.compilerId?.let { put("compiler", it) }
-          if (entry.hidden) put("ignore", true)
         })
       }
     })

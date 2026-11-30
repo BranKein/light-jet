@@ -1,7 +1,8 @@
 package com.lightjet.latex
 
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
-import com.intellij.openapi.application.edtWriteAction
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -28,13 +29,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 
 internal fun interface LatexProjectsListener {
@@ -60,17 +62,19 @@ internal class LatexProjectsService(private val project: Project, private val sc
   @Volatile private var lastViewed: Path? = null
   @Volatile private var roots = emptyList<Path>()
   private val base = project.basePath?.let { Path.of(it).toAbsolutePath().normalize() }
-  private val configPath = base?.resolve(".lightjet/latex.json")
+  private val configPath = base?.let(::latexProjectConfigPath)
   private val wakeup = Channel<Unit>(Channel.CONFLATED)
   private val pending = Changes()
   private val manualSave = ThreadLocal<Document>()
+
+  private class Edit(val main: Path, val update: (LatexProjectEdit) -> LatexProjectEdit)
 
   private class Changes {
     val paths = mutableSetOf<Path>()
     val saved = mutableMapOf<Path, VirtualFile>()
     val autoCompile = mutableSetOf<Path>()
     val manual = linkedMapOf<Path, Path?>()
-    var configChanged = false
+    val edits = mutableListOf<Edit>()
   }
 
   init {
@@ -105,8 +109,8 @@ internal class LatexProjectsService(private val project: Project, private val sc
           if (path in changes.saved && path !in saved) continue
           changed = refresh(path, sources) || changed
         }
-        if (changes.configChanged) {
-          loadConfig()?.let {
+        for (edit in changes.edits) {
+          saveEdit(edit)?.let {
             changed = changed || edits != it
             edits = it
           }
@@ -141,7 +145,7 @@ internal class LatexProjectsService(private val project: Project, private val sc
   }
 
   fun preferredProject(file: Path): LatexPdfProject? {
-    val available = projectsFor(file).filterNot { it.hidden }
+    val available = projectsFor(file)
     val viewed = lastViewed
     return available.firstOrNull { it.main == viewed } ?: available.firstOrNull()
   }
@@ -163,36 +167,46 @@ internal class LatexProjectsService(private val project: Project, private val sc
   fun canAddMain(file: Path): Boolean = file.isLatexSource() && inContent(file)
 
   fun edit(main: Path, update: (LatexProjectEdit) -> LatexProjectEdit) {
-    scope.launch(Dispatchers.IO) {
-      val path = configPath ?: return@launch
-      val baseDirectory = base ?: return@launch
-      try {
-        val root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(baseDirectory) ?: throw IOException()
-        edtWriteAction {
-          val directory = root.findChild(".lightjet")
-          val file = directory?.findChild("latex.json")
-          val entries = file?.let { readLatexProjectConfig(baseDirectory, it.contentsToByteArray().toString(Charsets.UTF_8)) }
-            .orEmpty().toMutableMap()
-          val entry = update(entries[main] ?: LatexProjectEdit())
-          if (entry == LatexProjectEdit() && main in snapshot.detectedMains) entries.remove(main)
-          else entries[main] = entry
-          if (file == null && entries.isEmpty()) return@edtWriteAction
-          val target = file ?: (directory ?: root.createChildDirectory(this, ".lightjet")).createChildData(this, "latex.json")
-          target.setBinaryContent(writeLatexProjectConfig(baseDirectory, entries).toByteArray(), -1, -1, this)
+    synchronized(pending) { pending.edits.add(Edit(main.toAbsolutePath().normalize(), update)) }
+    wakeup.trySend(Unit)
+  }
+
+  private fun saveEdit(edit: Edit): Map<Path, LatexProjectEdit>? {
+    val path = configPath ?: return null
+    val root = base ?: return null
+    return try {
+      val existing = readConfig(path, root)
+      val entries = existing.orEmpty().toMutableMap()
+      val entry = edit.update(entries[edit.main] ?: LatexProjectEdit())
+      if (entry == LatexProjectEdit() && edit.main in snapshot.detectedMains) entries.remove(edit.main)
+      else entries[edit.main] = entry
+      if (entries != existing.orEmpty()) {
+        val text = writeLatexProjectConfig(root, entries)
+        Files.createDirectories(path.parent)
+        val temp = Files.createTempFile(path.parent, path.fileName.toString(), ".tmp")
+        try {
+          Files.writeString(temp, text)
+          Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        }
+        finally {
+          Files.deleteIfExists(temp)
         }
       }
-      catch (e: IOException) {
-        showConfigError(path, e)
-      }
-      catch (e: IllegalArgumentException) {
-        showConfigError(path, e)
-      }
+      entries
+    }
+    catch (e: IOException) {
+      showConfigError(path, e)
+      null
+    }
+    catch (e: IllegalArgumentException) {
+      showConfigError(path, e)
+      null
     }
   }
 
-  private suspend fun showConfigError(path: Path, error: Exception) {
+  private fun showConfigError(path: Path, error: Exception) {
     thisLogger().warn("Could not update $path", error)
-    withContext(Dispatchers.UI) {
+    scope.launch(Dispatchers.UI + ModalityState.any().asContextElement()) {
       Messages.showErrorDialog(project, LatexBundle.message("projects.config.error", path), LatexBundle.message("projects.title"))
     }
   }
@@ -201,7 +215,7 @@ internal class LatexProjectsService(private val project: Project, private val sc
     val path = configPath ?: return emptyMap()
     val baseDirectory = base ?: return emptyMap()
     return try {
-      if (Files.notExists(path)) emptyMap() else readLatexProjectConfig(baseDirectory, Files.readString(path))
+      readConfig(path, baseDirectory)
     }
     catch (e: IOException) {
       thisLogger().warn("Could not read $path", e)
@@ -211,6 +225,13 @@ internal class LatexProjectsService(private val project: Project, private val sc
       thisLogger().warn("Invalid $path", e)
       null
     }
+  }
+
+  private fun readConfig(path: Path, root: Path): Map<Path, LatexProjectEdit>? = try {
+    readLatexProjectConfig(root, Files.readString(path))
+  }
+  catch (_: NoSuchFileException) {
+    null
   }
 
   private fun filesChanged(events: List<VFileEvent>) {
@@ -228,20 +249,16 @@ internal class LatexProjectsService(private val project: Project, private val sc
         if (!directory && !pathString.isWatchedFileName() && oldPath?.isWatchedFileName() != true) continue
         val path = Path.of(pathString).normalize()
         for (affected in listOfNotNull(oldPath?.let { Path.of(it).normalize() }, path)) {
-          if (configPath != null && (affected == configPath || directory && configPath.startsWith(affected))) {
-            pending.configChanged = true
-            wake = true
-          }
           if ((directory || affected.isLatexSource()) && inContent(affected, directory)) {
             wake = pending.paths.add(affected) || wake
           }
         }
         val isSource = (path.isLatexSource() || path.isBibliography()) && inContent(path)
-        if (event is VFileContentChangeEvent && (event.isFromSave || event.requestor == this) && (isSource || path == configPath)) {
+        if (event is VFileContentChangeEvent && event.isFromSave && isSource) {
           val file = event.file
           pending.saved[path] = file
           wake = true
-          if (isSource && service<LatexSettings>().getState().compileOnSave &&
+          if (service<LatexSettings>().getState().compileOnSave &&
               manualSave.get()?.let(FileDocumentManager.getInstance()::getFile) != file) {
             pending.autoCompile.add(path)
           }
@@ -257,12 +274,12 @@ internal class LatexProjectsService(private val project: Project, private val sc
       saved.putAll(pending.saved)
       autoCompile.addAll(pending.autoCompile)
       manual.putAll(pending.manual)
-      configChanged = pending.configChanged
+      edits.addAll(pending.edits)
       pending.paths.clear()
       pending.saved.clear()
       pending.autoCompile.clear()
       pending.manual.clear()
-      pending.configChanged = false
+      pending.edits.clear()
     }
   }
 
@@ -328,7 +345,7 @@ internal class LatexProjectsService(private val project: Project, private val sc
     val graph = buildLatexProjectGraph(sources, edits.keys)
     val projects = graph.filesByMain.keys.map { main ->
       val edit = edits[main]
-      LatexPdfProject(main, edit?.name ?: defaultLatexProjectName(main), edit?.compiler, edit?.hidden ?: false)
+      LatexPdfProject(main, edit?.name ?: defaultLatexProjectName(main), edit?.compiler)
     }
     val byFile = mutableMapOf<Path, MutableList<LatexPdfProject>>()
     val texFiles = mutableMapOf<Path, Set<Path>>()
@@ -353,6 +370,6 @@ internal class LatexProjectsStartup : ProjectActivity {
 private fun String.isSkippedDirectory(): Boolean = startsWith('.') || this == "out" || this == "node_modules"
 
 private fun String.isWatchedFileName(): Boolean =
-  endsWith(".tex", ignoreCase = true) || endsWith(".bib", ignoreCase = true) || endsWith("/.lightjet/latex.json")
+  endsWith(".tex", ignoreCase = true) || endsWith(".bib", ignoreCase = true)
 
 private fun Path.isBibliography(): Boolean = fileName?.toString()?.endsWith(".bib", ignoreCase = true) == true

@@ -1,6 +1,8 @@
 package com.lightjet.latex.preview
 
 import com.intellij.ui.ColorUtil
+import com.lightjet.latex.latexOutputDir
+import com.lightjet.latex.latexPathKey
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -12,13 +14,9 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.awt.Color
 import java.nio.file.Path
-import java.security.MessageDigest
 
 /** A short key for URLs that stays the same for a main file across sessions. */
-internal fun latexPreviewKey(main: Path): String {
-  val digest = MessageDigest.getInstance("SHA-256").digest(main.toAbsolutePath().normalize().toString().toByteArray())
-  return digest.take(8).joinToString("") { "%02x".format(it) }
-}
+internal fun latexPreviewKey(main: Path): String = latexPathKey(main)
 
 internal const val PDF_ROUTE = "pdf"
 
@@ -123,4 +121,4 @@ internal class LatexPreviewPage {
 }
 
 internal fun latexOutput(main: Path, extension: String): Path =
-  main.resolveSibling("out").resolve("${main.fileName.toString().substringBeforeLast('.')}.$extension")
+  latexOutputDir(main).resolve("${main.fileName.toString().substringBeforeLast('.')}.$extension")
