@@ -19,6 +19,10 @@
                          instance="com.lightjet.latex.LatexProjectsConfigurable"
                          bundle="messages.LatexBundle" key="projects.title"/>
     <postStartupActivity implementation="com.lightjet.latex.LatexProjectsStartup"/>
+    <editorFactoryListener implementation="com.lightjet.latex.math.LatexMathEditorListener"/>
+    <editorActionHandler action="EditorEscape"
+                         implementationClass="com.lightjet.latex.math.LatexMathEscapeHandler"
+                         order="first"/>
     <toolWindow id="LaTeX" anchor="left" icon="AllIcons.FileTypes.Text"
                 factoryClass="com.lightjet.latex.LatexToolWindowFactory"/>
     <notificationGroup id="LightJet LaTeX" displayType="BALLOON"
