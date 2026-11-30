@@ -6,15 +6,14 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorOpenRequest
-import com.intellij.openapi.fileEditor.impl.EditorWindow
+import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.Topic
 import com.lightjet.latex.LatexCompileListener
 import com.lightjet.latex.LatexCompileResult
 import com.lightjet.latex.LatexCompileService
-import com.lightjet.latex.LatexProjectsService
-import com.lightjet.latex.defaultLatexProjectName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,7 +23,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import javax.swing.SwingConstants
 
 /** Events from the PDF preview, on the EDT. */
 internal interface LatexPreviewListener {
@@ -39,12 +37,12 @@ internal interface LatexPreviewListener {
 }
 
 /**
- * Keeps one preview tab per PDF project. PDF bytes stay in memory only while a tab of that project is open,
- * and only the latest version: the page swaps to a new version URL after each successful compilation.
+ * Shares the latest PDF bytes between the initialized preview panes of a project.
+ * Each pane swaps to a new version URL after a successful compilation.
  */
 @Service(Service.Level.PROJECT)
 internal class LatexPreviewService(private val project: Project, private val scope: CoroutineScope) {
-  private class Preview(val main: Path, val file: LatexPreviewFile) {
+  private class Preview(val main: Path) {
     // Guarded by this.
     val editors = mutableListOf<LatexPreviewEditor>()
     var pdf: LatexPreviewPdf? = null
@@ -52,7 +50,7 @@ internal class LatexPreviewService(private val project: Project, private val sco
     var synctexPath: Path? = null
     var loading: Job? = null
 
-    // EDT only: a scroll requested before the tab's editor exists.
+    // EDT only: a scroll requested before a pane has initialized.
     var pendingScroll: LatexScrollTarget? = null
   }
 
@@ -66,20 +64,15 @@ internal class LatexPreviewService(private val project: Project, private val sco
   }
 
   @RequiresEdt
-  fun open(main: Path, toSide: Boolean = false, focus: Boolean = true) {
-    val preview = preview(main)
+  fun open(main: Path, focus: Boolean = true) {
+    val file = LocalFileSystem.getInstance().findFileByNioFile(normalize(main)) ?: return
     val manager = FileEditorManagerEx.getInstanceEx(project)
-    val file = preview.file
-    val window = manager.windows.firstOrNull { it.isFileOpen(file) } ?: if (toSide) sideWindow(manager) else null
-    if (window == null && toSide) {
-      val current = manager.currentWindow
-      if (current != null && current.tabCount > 0) {
-        // Splits the current window to the right, or opens in its existing sibling split.
-        current.split(SwingConstants.VERTICAL, false, file, focus)
-        return
-      }
+    val composite = manager.openFile(file, FileEditorOpenRequest(reuseOpen = true, requestFocus = focus, selectAsCurrent = focus))
+    val editor = composite.allEditors.filterIsInstance<LatexSplitEditor>().firstOrNull() ?: return
+    when (editor.getLayout()) {
+      TextEditorWithPreview.Layout.SHOW_EDITOR, null -> editor.setLayout(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
+      else -> Unit
     }
-    manager.openFile(file, FileEditorOpenRequest(targetWindow = window, reuseOpen = true, requestFocus = focus, selectAsCurrent = focus))
   }
 
   fun isOpen(main: Path): Boolean = previews[normalize(main)]?.let { synchronized(it) { it.editors.isNotEmpty() } } == true
@@ -186,16 +179,7 @@ internal class LatexPreviewService(private val project: Project, private val sco
   }
 
   private fun preview(main: Path): Preview {
-    val path = normalize(main)
-    return previews.computeIfAbsent(path) {
-      val name = project.service<LatexProjectsService>().projects().firstOrNull { it.main == path }?.name ?: defaultLatexProjectName(path)
-      Preview(path, LatexPreviewFile(path, "$name.pdf"))
-    }
-  }
-
-  private fun sideWindow(manager: FileEditorManagerEx): EditorWindow? {
-    val current = manager.currentWindow
-    return manager.windows.firstOrNull { window -> window != current && window.fileList.any { it is LatexPreviewFile } }
+    return previews.computeIfAbsent(normalize(main), ::Preview)
   }
 
   private fun diskSynctex(main: Path): Path? = existing(latexOutput(main, "synctex.gz")) ?: existing(latexOutput(main, "synctex"))
