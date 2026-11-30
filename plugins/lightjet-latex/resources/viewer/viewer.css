@@ -230,7 +230,7 @@ input {
   display: block;
 }
 
-:root[data-logs] .pdf-controls {
+:root[data-alternate-view] .pdf-controls {
   visibility: hidden;
 }
 
@@ -347,7 +347,7 @@ input {
   inset: 0;
 }
 
-:root[data-logs] #viewer {
+:root[data-alternate-view] #viewer {
   visibility: hidden;
 }
 
@@ -479,6 +479,32 @@ input {
 
 .logs-view[hidden] {
   display: none;
+}
+
+.live-view {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  background: var(--surface);
+}
+
+.live-error {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+}
+
+.live-error[data-failed] {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  border-inline-start: 3px solid var(--error);
+}
+
+.live-error [data-label] {
+  font-weight: 600;
 }
 
 .log-tabs {
