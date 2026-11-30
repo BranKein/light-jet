@@ -6,6 +6,7 @@ import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -117,10 +118,18 @@ internal class LatexPreviewService(private val project: Project, private val sco
     if (showEditor(virtualFile)) descriptor.navigate(true)
   }
 
-  private fun showEditor(file: VirtualFile): Boolean {
+  /** Shows the preview half of the split of [file] that holds [editor], without moving the focus. */
+  @RequiresEdt
+  fun showPreview(file: VirtualFile, editor: Editor) {
+    showBoth(file, TextEditorWithPreview.Layout.SHOW_EDITOR) { it.textEditor.editor == editor }
+  }
+
+  private fun showEditor(file: VirtualFile): Boolean = showBoth(file, TextEditorWithPreview.Layout.SHOW_PREVIEW) { true }
+
+  private fun showBoth(file: VirtualFile, from: TextEditorWithPreview.Layout, accept: (LatexSplitEditor) -> Boolean): Boolean {
     var changed = false
     for (editor in FileEditorManager.getInstance(project).getEditors(file).filterIsInstance<LatexSplitEditor>()) {
-      if (editor.getLayout() == TextEditorWithPreview.Layout.SHOW_PREVIEW) {
+      if (editor.getLayout() == from && accept(editor)) {
         editor.setLayout(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
         changed = true
       }

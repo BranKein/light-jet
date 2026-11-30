@@ -21,12 +21,18 @@
     <fileEditorProvider implementation="com.lightjet.latex.preview.LatexSplitEditorProvider"/>
     <postStartupActivity implementation="com.lightjet.latex.LatexProjectsStartup"/>
     <editorFactoryListener implementation="com.lightjet.latex.math.LatexMathEditorListener"/>
+    <editorFactoryMouseListener implementation="com.lightjet.latex.preview.LatexSynctexMouseListener"/>
     <editorActionHandler action="EditorEscape"
                          implementationClass="com.lightjet.latex.math.LatexMathEscapeHandler"
                          order="first"/>
     <notificationGroup id="LightJet LaTeX" displayType="BALLOON"
                        bundle="messages.LatexBundle" key="notification.group.latex"/>
   </extensions>
+
+  <projectListeners>
+    <listener class="com.lightjet.latex.preview.LatexSynctexPreviewListener"
+              topic="com.lightjet.latex.preview.LatexPreviewListener"/>
+  </projectListeners>
 
   <actions>
     <action id="LightJet.Latex.Compile" class="com.lightjet.latex.CompileLatexAction" icon="AllIcons.Actions.Execute">
