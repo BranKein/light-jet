@@ -48,5 +48,5 @@ The splash comes from the Figma frame "splash S1 · Clean white" (node `5:168`, 
 
 - Each worktree gets its own Bazel output base under `~/Library/Caches/JetBrains/MonorepoBazel/`. Removing the worktree leaves it behind (hundreds of MB to a few GB each). The shared download cache is `monorepo-bazel-cache/`.
 - `du` overstates the savings, because output bases hardlink into the shared cache.
-- The old app folders (`IdeaIC2026.2`, `LightJetDev2026.2` under `~/Library/Application Support|Caches|Logs/JetBrains/`) are no longer used after the move to `~/.lightjet`, but they are kept as a backup.
+- The old app folders (`IdeaIC2026.2`, `LightJetDev2026.2` under `~/Library/Application Support|Caches|Logs/JetBrains/`) were deleted on 2026-11-30 after the move to `~/.lightjet`. The other folders there belong to other JetBrains apps or the Bazel build; leave them alone.
 - Delete any of these only after the user says yes.
