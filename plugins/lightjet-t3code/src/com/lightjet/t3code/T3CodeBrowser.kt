@@ -1,6 +1,7 @@
 package com.lightjet.t3code
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.wm.ToolWindowManager
@@ -9,6 +10,8 @@ import com.intellij.ui.jcef.JBCefBrowserBase
 import com.intellij.ui.jcef.JBCefJSQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.cef.browser.CefBrowser
 import org.cef.browser.CefFrame
 import org.cef.callback.CefMediaAccessCallback
@@ -23,6 +26,7 @@ import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
 import java.net.URI
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.swing.SwingUtilities
 import kotlin.time.Duration.Companion.seconds
 
@@ -49,6 +53,16 @@ internal class T3CodeBrowser(
     // The browser client disposes the query when the editor closes.
     val terminalQuery = JBCefJSQuery.create(view as JBCefBrowserBase)
     val terminalRequest = UUID.randomUUID().toString()
+    // A forced quit can leave T3's IndexedDB stuck, so the page never boots. Clear it once and reload.
+    val storageQuery = JBCefJSQuery.create(view as JBCefBrowserBase)
+    var storageCleared = false
+    storageQuery.addHandler { result ->
+      if (result == "stuck" && !storageCleared && !view.isDisposed) {
+        storageCleared = true
+        clearStuckStorage(view.cefBrowser)
+      }
+      null
+    }
     terminalQuery.addHandler { request ->
       if (request == terminalRequest) {
         scope.launch { ToolWindowManager.getInstance(project).getToolWindow("Terminal")?.activate(null) }
@@ -72,6 +86,9 @@ internal class T3CodeBrowser(
           val url = frame.url
           if (url != null && isT3Origin(url) && !terminalQuery.isDisposed) {
             frame.executeJavaScript(terminalButtonScript(terminalQuery.inject("'$terminalRequest'")), url, 0)
+          }
+          if (url != null && isT3Origin(url) && !storageCleared && !storageQuery.isDisposed) {
+            frame.executeJavaScript(storageProbeScript(storageQuery.inject("'stuck'")), url, 0)
           }
         }
         scope.launch { pageLoaded(success) }
@@ -130,6 +147,21 @@ internal class T3CodeBrowser(
     return view
   }
 
+  private fun clearStuckStorage(browser: CefBrowser) {
+    LOG.warn("T3 page storage did not respond; clearing its IndexedDB and reloading")
+    val params = buildJsonObject {
+      put("origin", "${baseUrl.scheme}://${baseUrl.host}:${baseUrl.port}")
+      put("storageTypes", "indexeddb")
+    }
+    val devTools = browser.devToolsClient ?: return
+    devTools.executeDevToolsMethod("Storage.clearDataForOrigin", params.toString())
+      .orTimeout(5, TimeUnit.SECONDS)
+      .whenComplete { _, error ->
+        if (error != null) LOG.warn("Could not clear T3 page storage", error)
+        browser.reloadIgnoreCache()
+      }
+  }
+
   private fun isT3Origin(url: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     return uri.scheme == baseUrl.scheme && uri.host == baseUrl.host && uri.port == baseUrl.port
@@ -137,6 +169,7 @@ internal class T3CodeBrowser(
 
   companion object {
     private val REFRESH_INTERVAL_NANOS = 2.seconds.inWholeNanoseconds
+    private val LOG = logger<T3CodeBrowser>()
   }
 }
 
@@ -156,5 +189,21 @@ private fun terminalButtonScript(openTerminal: String): String = """
     };
     document.addEventListener('pointerdown', intercept, true);
     document.addEventListener('click', intercept, true);
+  })();
+""".trimIndent()
+
+// T3 opens this database while it boots. When the open never settles, the page stays on an empty screen.
+private fun storageProbeScript(reportStuck: String): String = """
+  (() => {
+    if (window.lightJetStorageProbeStarted) return;
+    window.lightJetStorageProbeStarted = true;
+    let settled = false;
+    const request = indexedDB.open('t3code:connection-runtime');
+    request.onsuccess = () => { settled = true; request.result.close(); };
+    request.onerror = () => { settled = true; };
+    request.onblocked = () => { settled = true; };
+    // A missing database is fine; T3 creates it with its own version.
+    request.onupgradeneeded = () => { settled = true; request.transaction.abort(); };
+    setTimeout(() => { if (!settled) { $reportStuck } }, 10000);
   })();
 """.trimIndent()
