@@ -221,7 +221,9 @@ class InfoAndProgressPanel internal constructor(
 
     coroutineScope.coroutineContext.job.invokeOnCompletion {
       // it is important to dispose indicators (Disposer.dispose(indicator))
-      dispose()
+      // Balloons must be removed on EDT: removing one off EDT holds the AWT tree lock while a JCEF HwFacade window waits for EDT.
+      val application = ApplicationManager.getApplication()
+      if (application.isDispatchThread) dispose() else application.invokeLater(::dispose, ModalityState.any())
     }
   }
 
