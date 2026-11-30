@@ -17,6 +17,7 @@ internal fun latexViewerLabels(): Map<String, @Nls String> = linkedMapOf(
   "liveError" to LatexBundle.message("preview.label.live.error"),
   "liveErrorLine" to LatexBundle.message("preview.label.live.error.line"),
   "liveLoadError" to LatexBundle.message("preview.label.live.load.error"),
+  "liveTikzFigure" to LatexBundle.message("preview.label.live.tikz.figure"),
   "liveToggle" to LatexBundle.message("preview.label.live.toggle"),
   "backToPdf" to LatexBundle.message("preview.label.back.to.pdf"),
   "download" to LatexBundle.message("preview.label.download"),

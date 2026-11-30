@@ -496,6 +496,7 @@ const labels = {
   liveError: "Live preview error",
   liveErrorLine: "(line {line})",
   liveLoadError: "Could not load the LaTeX preview files.",
+  liveTikzFigure: "TikZ figure",
   liveToggle: "Live",
   backToPdf: "Back to PDF",
   download: "Download PDF",
