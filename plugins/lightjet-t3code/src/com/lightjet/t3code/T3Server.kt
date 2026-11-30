@@ -23,6 +23,8 @@ internal object T3Server {
   private val home = customHome ?: Path.of(System.getProperty("user.home"), ".t3")
   val cli: Path = home.resolve("bin/t3")
   val macApp: Path = Path.of("/Applications/T3 Code (Beta).app")
+  private val runtimeFile = home.resolve("userdata/server-runtime.json")
+  val serviceLog: Path = home.resolve("userdata/logs/boot-service.log")
 
   private val probeTimeout = Duration.ofSeconds(2)
   private val httpClient by lazy {
@@ -35,13 +37,20 @@ internal object T3Server {
     data class Ready(val baseUrl: URI) : State
   }
 
+  private val servicePlist = Path.of(System.getProperty("user.home"), "Library/LaunchAgents/com.t3tools.t3code.service.plist")
+
+  fun isServiceInstalled(): Boolean = Files.exists(servicePlist)
+
   fun discover(): State {
     if (!Files.exists(cli) && !Files.exists(macApp)) return State.NotInstalled
 
     return try {
-      val runtime = Json.parseToJsonElement(Files.readString(home.resolve("userdata/server-runtime.json"))) as? JsonObject
+      val runtime = Json.parseToJsonElement(Files.readString(runtimeFile)) as? JsonObject
                     ?: return State.NotRunning
-      val host = (runtime["host"] as? JsonPrimitive)?.contentOrNull ?: return State.NotRunning
+      // A headless server (`t3 serve`, the background service) writes only `origin`, not `host`.
+      val host = (runtime["host"] as? JsonPrimitive)?.contentOrNull
+                 ?: (runtime["origin"] as? JsonPrimitive)?.contentOrNull?.let { URI(it).host }
+                 ?: return State.NotRunning
       val port = (runtime["port"] as? JsonPrimitive)?.intOrNull ?: return State.NotRunning
       val pid = (runtime["pid"] as? JsonPrimitive)?.longOrNull ?: return State.NotRunning
       if (port !in 1..65535 || pid <= 0 || ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isEmpty) return State.NotRunning

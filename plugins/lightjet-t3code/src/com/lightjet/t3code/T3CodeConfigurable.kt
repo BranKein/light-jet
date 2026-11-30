@@ -11,6 +11,7 @@ import com.intellij.openapi.project.guessCurrentProject
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
+import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.panel
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.annotations.Nls
 import java.nio.file.Files
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -38,6 +40,7 @@ internal class T3CodeConfigurable : BoundConfigurable(T3CodeBundle.message("sett
 
     fun setControlsEnabled(cliAvailable: Boolean, busy: Boolean) {
       refreshLink.isEnabled = !busy
+      statusLabel.icon = if (busy) AnimatedIcon.Default.INSTANCE else null
       installButton.isEnabled = cliAvailable && !busy
       uninstallButton.isEnabled = cliAvailable && !busy
     }
@@ -67,7 +70,19 @@ internal class T3CodeConfigurable : BoundConfigurable(T3CodeBundle.message("sett
 
         override fun run(indicator: ProgressIndicator) {
           error = if (install) {
-            service<T3ServeProcess>().withServerStopped { T3Cli.updateService(install = true) }
+            val serviceLogStart = T3Cli.serviceLogSize()
+            // Installing again only repairs a service that already runs or waits, so there is no fresh start to wait for.
+            val alreadyInstalled = T3Server.isServiceInstalled()
+            service<T3ServeProcess>().withServerStopped { T3Cli.updateService(install = true) } ?: if (alreadyInstalled) null else run {
+              fun showProgress(text: @Nls String) {
+                indicator.text = text
+                scope.launch { statusLabel.text = text }
+              }
+              showProgress(T3CodeBundle.message("settings.service.starting"))
+              T3Cli.waitForServiceStart(serviceLogStart) { busy ->
+                showProgress(T3CodeBundle.message(if (busy) "settings.service.waiting.home" else "settings.service.starting"))
+              }
+            }
           }
           else {
             T3Cli.updateService(install = false)
@@ -82,6 +97,7 @@ internal class T3CodeConfigurable : BoundConfigurable(T3CodeBundle.message("sett
         }
 
         override fun onFinished() {
+          reconnectT3Views(serviceInstalled = install)
           if (!Disposer.isDisposed(lifetime)) refreshStatus()
         }
       }.queue()

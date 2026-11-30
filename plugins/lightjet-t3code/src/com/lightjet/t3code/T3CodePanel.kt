@@ -59,6 +59,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
 import kotlin.io.path.isDirectory
+import kotlin.time.Duration
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import javax.swing.DefaultListModel
@@ -176,6 +177,22 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
     }
   }
 
+  /**
+   * Reconnects this panel and the project's T3 tabs after the server behind them changed.
+   * After a service install LightJet must not start its own server, which would compete with the service for the T3 home.
+   */
+  fun reconnect(serviceInstalled: Boolean) {
+    scope.launch {
+      operation?.join()
+      subprojectCandidates = null
+      autoStartAttempted = serviceInstalled
+      showStatus(T3CodeBundle.message("status.starting"))
+      operation = scope.launch { showState(if (serviceInstalled) waitForServer(SERVICE_START_TIMEOUT) else discover()) }
+      operation?.join()
+      reloadT3Tabs(project)
+    }
+  }
+
   fun openApp() {
     if (!canOpenApp) return
     val server = service<T3ServeProcess>()
@@ -247,7 +264,7 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   private suspend fun discover(): T3Server.State = runInterruptible(Dispatchers.IO) { T3Server.discover() }
 
-  private suspend fun waitForServer(): T3Server.State = withTimeoutOrNull(30.seconds) {
+  private suspend fun waitForServer(timeout: Duration = 30.seconds): T3Server.State = withTimeoutOrNull(timeout) {
     var found = discover()
     while (found == T3Server.State.NotRunning) {
       delay(1.seconds)
@@ -593,6 +610,8 @@ internal class T3CodePanel(private val project: Project) : JPanel(BorderLayout()
 
   companion object {
     val DATA_KEY: DataKey<T3CodePanel> = DataKey.create("LightJet.T3Code.Panel")
+    // The service's launcher may first unpack its runtime, which took about a minute on first install.
+    private val SERVICE_START_TIMEOUT = 90.seconds
     private val PROJECT_ADDED = Key.create<Boolean>("LightJet.T3Code.ProjectAdded")
     private const val INDENT = 14
   }

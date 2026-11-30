@@ -18,6 +18,8 @@ internal class T3ServeProcess : Disposable {
   fun start(): Boolean {
     if (disposed) return false
     if (isOwned || T3Server.discover() is T3Server.State.Ready) return true
+    // launchd starts the installed service; a server of our own would take the T3 home from it.
+    if (T3Server.isServiceInstalled()) return true
     return try {
       process = ProcessBuilder(T3Server.cli.toString(), "serve", "--no-browser")
         .directory(File(System.getProperty("user.home")))

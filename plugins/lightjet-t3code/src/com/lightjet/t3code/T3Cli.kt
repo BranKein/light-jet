@@ -18,6 +18,13 @@ import java.time.Instant
 
 internal object T3Cli {
   private const val COMMAND_TIMEOUT_MS = 10_000
+  // Install and uninstall wait for launchd and for the server to start or stop, which takes longer than other commands.
+  private const val SERVICE_UPDATE_TIMEOUT_MS = 120_000
+  // Covers the T3 desktop app quitting while the service waits for the T3 home.
+  private const val SERVICE_START_TIMEOUT_MS = 180_000
+  private const val SERVICE_READY_LINE = "T3 Code server is ready."
+  private const val SERVICE_HOME_BUSY_LINE = "Another T3 Code server owns this T3 home."
+  private const val SERVICE_HOME_FREE_LINE = "The T3 home is free again."
   private const val SERVICE_ERROR_LIMIT = 2_000
   private const val PAIRING_URL_PREFIX = "Pairing URL:"
   private val LOG = logger<T3Cli>()
@@ -33,23 +40,74 @@ internal object T3Cli {
 
   fun serviceStatus(): String? {
     val output = runService("status")?.takeIf { it.succeeded() } ?: return null
-    return output.stdout.lineSequence()
+    // The CLI indents the line: "  Status: installed · t3@0.1.13".
+    return output.stdout.lineSequence().map(String::trim)
       .firstOrNull { it.startsWith("Status:") }
       ?.removePrefix("Status:")?.trim()?.takeIf(String::isNotEmpty)
   }
 
   /** Returns the error to display, or null if the service was updated successfully. */
   fun updateService(install: Boolean): @Nls String? {
-    val output = runService(if (install) "install" else "uninstall")
+    val command = if (install) "install" else "uninstall"
+    val started = System.nanoTime()
+    val output = runService(command, SERVICE_UPDATE_TIMEOUT_MS)
+    LOG.info("service $command finished in ${(System.nanoTime() - started) / 1_000_000} ms: " +
+             "exit=${output?.exitCode}, timeout=${output?.isTimeout}, stdout=${output?.stdout?.length}, stderr=${output?.stderr?.length}")
     if (output?.succeeded() == true) return null
+    if (output?.isTimeout == true) return T3CodeBundle.message("settings.service.error.timeout")
     return output?.let { "${it.stderr.trim()}\n${it.stdout.trim()}".trim().take(SERVICE_ERROR_LIMIT) }
       ?.takeIf(String::isNotEmpty) ?: T3CodeBundle.message("settings.service.error.no.output")
   }
 
-  private fun runService(command: String): ProcessOutput? {
+  /**
+   * Waits until the just installed service reports in its log that it serves, and answers.
+   * Calls [onHomeBusy] while another T3 server (such as the desktop app) keeps the T3 home; the service starts once it quits.
+   * Returns the error to display, or null once the service serves.
+   */
+  fun waitForServiceStart(serviceLogStart: Long, onHomeBusy: (Boolean) -> Unit): @Nls String? {
+    val deadline = System.nanoTime() + SERVICE_START_TIMEOUT_MS * 1_000_000L
+    var homeBusy = false
+    while (System.nanoTime() < deadline) {
+      val log = serviceLogSince(serviceLogStart)
+      if (log.contains(SERVICE_READY_LINE) && T3Server.discover() is T3Server.State.Ready) {
+        LOG.info("service started")
+        return null
+      }
+      val busy = log.lastIndexOf(SERVICE_HOME_BUSY_LINE) > log.lastIndexOf(SERVICE_HOME_FREE_LINE)
+      if (busy != homeBusy) {
+        homeBusy = busy
+        LOG.info("service waits for the T3 home: $busy")
+        onHomeBusy(busy)
+      }
+      Thread.sleep(1_000)
+    }
+    LOG.info("service did not start in time, home busy: $homeBusy")
+    return T3CodeBundle.message(if (homeBusy) "settings.service.error.home.busy" else "settings.service.error.not.started")
+  }
+
+  fun serviceLogSize(): Long = try {
+    Files.size(T3Server.serviceLog)
+  }
+  catch (_: java.io.IOException) {
+    0
+  }
+
+  private fun serviceLogSince(start: Long): String = try {
+    Files.newByteChannel(T3Server.serviceLog).use { channel ->
+      if (channel.size() <= start) return ""
+      val buffer = java.nio.ByteBuffer.allocate(minOf(channel.size() - start, 64_000L).toInt())
+      channel.position(start).read(buffer)
+      String(buffer.array(), 0, buffer.position(), Charsets.UTF_8)
+    }
+  }
+  catch (_: java.io.IOException) {
+    ""
+  }
+
+  private fun runService(command: String, timeoutMs: Int = COMMAND_TIMEOUT_MS): ProcessOutput? {
     val args = listOf(T3Server.cli.toString(), "service", command)
-    val baseDir = T3Server.customHome ?: return run(args)
-    return run(args + listOf("--base-dir", baseDir.toString()))
+    val baseDir = T3Server.customHome ?: return run(args, timeoutMs)
+    return run(args + listOf("--base-dir", baseDir.toString()), timeoutMs)
   }
 
   fun addProject(projectPath: String): Boolean {
@@ -109,8 +167,8 @@ internal object T3Cli {
     false
   }
 
-  private fun run(args: List<String>): ProcessOutput? = try {
-    ExecUtil.execAndGetOutput(GeneralCommandLine(args).withCharset(Charsets.UTF_8), COMMAND_TIMEOUT_MS)
+  private fun run(args: List<String>, timeoutMs: Int = COMMAND_TIMEOUT_MS): ProcessOutput? = try {
+    ExecUtil.execAndGetOutput(GeneralCommandLine(args).withCharset(Charsets.UTF_8), timeoutMs)
   }
   catch (_: ExecutionException) {
     null

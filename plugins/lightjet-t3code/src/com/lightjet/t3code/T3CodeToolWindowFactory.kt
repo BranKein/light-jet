@@ -4,9 +4,12 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
+import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.content.ContentFactory
 
 internal const val T3_CODE_TOOL_WINDOW_ID = "T3 Code"
@@ -19,6 +22,19 @@ internal class T3CodeToolWindowFactory : ToolWindowFactory, DumbAware {
     content.setPreferredFocusedComponent { panel.preferredFocusComponent() }
     toolWindow.contentManager.addContent(content)
   }
+}
+
+/** Reconnects every T3 panel and tab after the T3 server changed under them. Must be called on EDT. */
+internal fun reconnectT3Views(serviceInstalled: Boolean) {
+  for (project in ProjectManager.getInstance().openProjects) {
+    val panels = ToolWindowManager.getInstance(project).getToolWindow(T3_CODE_TOOL_WINDOW_ID)?.contentManager?.contents
+      ?.mapNotNull { it.component as? T3CodePanel }.orEmpty()
+    if (panels.isEmpty()) reloadT3Tabs(project) else panels.forEach { it.reconnect(serviceInstalled) }
+  }
+}
+
+internal fun reloadT3Tabs(project: Project) {
+  FileEditorManager.getInstance(project).allEditors.filterIsInstance<T3ThreadEditor>().forEach { it.reload() }
 }
 
 internal abstract class T3CodeToolbarAction : DumbAwareAction() {
