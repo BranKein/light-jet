@@ -2,6 +2,7 @@
 
 At the start of every LightJet session, read both the [LightJet plan](../docs/lightjet-plan.md) and the [branch strategy](../docs/lightjet-branch-strategy.md).
 Use its feature decisions and acceptance checks when you plan, review, or merge a change.
+For names, versions and data folders, follow [lightjet-versioning.md](../docs/lightjet-versioning.md). For building and installing, follow [lightjet-build-and-install.md](../docs/lightjet-build-and-install.md).
 For bundled plugin removal, follow the [plugin removal plan](../docs/lightjet-plugin-removal.md). Its status table shows the next release to work on.
 
 LightJet is a personal IntelliJ fork. Keep the IntelliJ workflow for browsing files, using Git, searching, and working in the terminal.

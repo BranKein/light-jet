@@ -17,6 +17,7 @@ LightJet 안에 "T3 Code" 도구 창을 두고, 그 안에 T3 Code 화면을 띄
 | CLI | `~/.t3/bin/t3`: `app <path>`(데스크톱 앱에서 프로젝트 열기), `project add/remove/rename`, `thread list/start/send/show --json`. `thread list --json`은 약 0.5초 걸리고 `threadId`, `status`, `title`, `link`를 줍니다. | 화면 없이 할 일(선택 영역 보내기, 상태 표시)에 쓸 수 있습니다. |
 | 파일 반영 | 에이전트가 고친 파일은 IDE 파일 감시(fsnotifier)가 잡습니다. | 대부분 자동입니다. 패널에서 포커스가 나갈 때 비동기 새로고침만 더합니다. |
 | 번들 방법 | 새 플러그인 모듈을 `IdeaCommunityProperties.kt`의 `bundledPluginModules`에 더합니다. | 지금까지 쓴 방식 그대로입니다. |
+| 백그라운드 서비스 | `t3 service install`은 launchd plist(RunAtLoad, KeepAlive)를 만들어 로그인할 때 `t3 serve`를 띄웁니다. 이 headless 서버는 `server-runtime.json`에 `host` 없이 `origin`만 씁니다(데스크톱 앱은 `host`를 씁니다). `t3 service status`는 `  Status: installed · t3@…`처럼 들여쓴 줄을 출력합니다. | `T3Server.discover()`는 `origin`으로도 주소를 찾고, 상태 줄은 trim해서 읽습니다. 서비스를 설치하거나 지우면 T3 데스크톱 서버가 바뀌므로, T3 안에서 돌고 있는 에이전트 세션은 직접 설치/삭제하지 않습니다. |
 
 ## 아직 모르는 것 (스파이크에서 확인)
 
