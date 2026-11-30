@@ -110,12 +110,17 @@ internal class LatexMathPopup(
     val border = JBUIScale.scale(2)
     val size = Dimension(width.coerceAtMost(screen.width - border) + border, height.coerceAtMost(screen.height - border) + border)
     val location = placement(size)
+    val previousSize = popupSize
     popupSize = size
     val existing = popup?.takeIf { it.isVisible }
     if (existing != null) {
-      existing.size = size
-      existing.setLocation(location)
-      return
+      if (previousSize == size) {
+        existing.setLocation(location)
+        return
+      }
+      // Resizing the open window left the shared browser at its first size; reopen it at the new size instead.
+      existing.cancel()
+      popup = null
     }
     component.background = editor.colorsScheme.defaultBackground
     component.preferredSize = Dimension(size.width - border, size.height - border)
