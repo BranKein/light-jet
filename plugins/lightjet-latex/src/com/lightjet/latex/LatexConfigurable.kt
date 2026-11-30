@@ -86,7 +86,10 @@ internal class LatexConfigurable : BoundConfigurable(LatexBundle.message("settin
         checkBox(LatexBundle.message("settings.sync.on.double.click")).bindSelected(settings::syncOnDoubleClick)
       }
       row {
-        checkBox(LatexBundle.message("settings.live.rendering")).bindSelected(settings::liveRendering)
+        checkBox(LatexBundle.message("settings.live.rendering")).bindSelected({ settings.liveRendering }, { enabled ->
+          settings.liveRendering = enabled
+          ApplicationManager.getApplication().messageBus.syncPublisher(LatexSettingsListener.TOPIC).settingsChanged()
+        }).comment(LatexBundle.message("settings.live.rendering.comment"))
       }
       row {
         checkBox(LatexBundle.message("settings.invert.pdf")).bindSelected({ settings.invertPdfInDarkTheme }, { invert ->
