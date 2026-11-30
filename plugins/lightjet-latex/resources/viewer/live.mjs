@@ -28,7 +28,26 @@ const bodyDeclarations = new Map([
 const listEnvironments = new Set(["itemize", "enumerate", "description"]);
 const tableEnvironments = new Set(["tabular", "tabular*", "tabularx", "longtable"]);
 const textCommands = new Set(["text", "textrm", "textnormal", "mbox", "textup", "textit", "textbf"]);
-const beginOrEnd = /^\s*\{([a-zA-Z@][\w@*-]*)\}/;
+const paperSizes = {
+  a4paper: [210, 297], letterpaper: [215.9, 279.4], a5paper: [148, 210], b5paper: [176, 250],
+  legalpaper: [215.9, 355.6], executivepaper: [184.15, 266.7],
+};
+const pointsPerUnit = { pt: 1, bp: 72.27 / 72, mm: 72.27 / 25.4, cm: 72.27 / 2.54, in: 72.27, pc: 12 };
+// LaTeX font sizes in points, \tiny to \Huge, for each class size option.
+const fontSizes = {
+  10: [5, 7, 8, 9, 10, 12, 14.4, 17.28, 20.74, 24.88],
+  11: [6, 8, 9, 10, 10.95, 12, 14.4, 17.28, 20.74, 24.88],
+  12: [6, 8, 10, 10.95, 12, 14.4, 17.28, 20.74, 24.88, 24.88],
+};
+const sizeNames = ["tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge"];
+const baseColors = {
+  black: [0, 0, 0], white: [255, 255, 255], red: [255, 0, 0], green: [0, 255, 0], blue: [0, 0, 255],
+  cyan: [0, 255, 255], magenta: [255, 0, 255], yellow: [255, 255, 0], gray: [128, 128, 128],
+  darkgray: [64, 64, 64], lightgray: [191, 191, 191], brown: [191, 128, 64], lime: [191, 255, 0],
+  olive: [128, 128, 0], orange: [255, 128, 0], pink: [255, 191, 191], purple: [191, 0, 64],
+  teal: [0, 128, 128], violet: [128, 0, 128],
+};
+const beginOrEnd =/^\s*\{([a-zA-Z@][\w@*-]*)\}/;
 let cachedPreamble;
 
 function preserveLines(original, replacement = "") {
@@ -105,6 +124,22 @@ function readMacro(text, start, command, macros) {
 function inlineMacro(text) {
   return text.replace(/\\[%\\]|%[^\r\n]*(?:\r\n?|\n|$)|\r\n?|\n/g, token =>
     token.startsWith("\\") ? token : token.startsWith("%") ? "" : " ");
+}
+
+// The rest of the group, paragraph or environment that a \color declaration applies to.
+function colorScopeEnd(text, start) {
+  const token = /\\(?:begin|end)\s*\{|\\.|%[^\r\n]*|[{}]|\n[ \t]*(?:\r?\n)/gs;
+  token.lastIndex = start;
+  let depth = 0;
+  for (let match; (match = token.exec(text));) {
+    const value = match[0];
+    if (value === "{" || value.startsWith("\\begin")) depth++;
+    else if (value === "}" || value.startsWith("\\end")) {
+      if (!depth--) return match.index;
+    }
+    else if (value[0] === "\n" && !depth) return match.index;
+  }
+  return text.length;
 }
 
 function preparePreamble(text, fragment) {
@@ -194,7 +229,8 @@ function preparePreamble(text, fragment) {
     token.lastIndex = cursor = end;
   }
   const header = hasClass ? "" : defaultClass;
-  const prepared = { original: text, header, text: parts.join(""), cursor, declarations, macros, boxes, theorems };
+  const style = readDocumentStyle(fragment ? text.slice(0, cursor) : text);
+  const prepared = { original: text, header, text: parts.join(""), cursor, declarations, macros, boxes, theorems, style };
   if (!fragment) cachedPreamble = prepared;
   return prepared;
 }
@@ -278,6 +314,187 @@ function splitTopLevel(text, separator) {
   return parts;
 }
 
+function readOptions(value = "") {
+  const options = new Map();
+  for (const part of splitTopLevel(value, ",")) {
+    const [key, ...rest] = part.split("=");
+    if (key.trim()) options.set(key.trim(), rest.join("=").trim().replace(/^\{([\s\S]*)\}$/, "$1"));
+  }
+  return options;
+}
+
+function lengthInPt(value, size) {
+  const match = /^(-?(?:\d+\.?\d*|\.\d+))\s*(pt|bp|mm|cm|in|pc|em|ex)$/.exec(value?.trim() ?? "");
+  if (!match) return;
+  const number = Number(match[1]);
+  return match[2] === "em" ? number * size : match[2] === "ex" ? number * size * 0.43 : number * pointsPerUnit[match[2]];
+}
+
+// Lengths become em of the body size so the whole page scales with its width, like a PDF page.
+function emLength(value, size) {
+  const points = lengthInPt(value, size);
+  return points === undefined ? undefined : Number((points / size).toFixed(4)) + "em";
+}
+
+function modelColor(model, spec) {
+  const values = spec.split(",").map(Number);
+  let color;
+  if (model === "HTML") color = /^[0-9a-f]{6}$/i.test(spec.trim()) ? [0, 2, 4].map(i => parseInt(spec.trim().slice(i, i + 2), 16)) : undefined;
+  else if (model === "RGB" && values.length === 3) color = values;
+  else if (model === "rgb" && values.length === 3) color = values.map(value => value * 255);
+  else if (model === "gray" && values.length === 1) color = [values[0] * 255, values[0] * 255, values[0] * 255];
+  else if (model === "cmyk" && values.length === 4) color = values.slice(0, 3).map(value => 255 * (1 - value) * (1 - values[3]));
+  return color?.every(Number.isFinite) ? color : undefined;
+}
+
+// Reads xcolor expressions such as ansblue, gray!50 and red!30!blue as [r, g, b].
+export function parseColor(spec, colors = new Map()) {
+  const parts = spec.replace(/\s+/g, "").split("!");
+  const named = name => colors.get(name) ?? baseColors[name];
+  let color = named(parts[0]);
+  for (let i = 1; color && i < parts.length; i += 2) {
+    const percent = Number(parts[i]);
+    const other = i + 1 < parts.length ? named(parts[i + 1]) : baseColors.white;
+    if (!Number.isFinite(percent) || !other) return;
+    color = color.map((value, j) => value * percent / 100 + other[j] * (1 - percent / 100));
+  }
+  return color?.map(value => Math.round(Math.min(255, Math.max(0, value))));
+}
+
+function cssColor(color) {
+  return "#" + color.map(value => value.toString(16).padStart(2, "0")).join("");
+}
+
+function boxStyle(options, colors, size) {
+  const color = name => options.has(name) ? parseColor(options.get(name), colors) : undefined;
+  const background = color("backgroundcolor");
+  const line = color("linecolor") ?? baseColors.black;
+  const width = emLength(options.get("linewidth") ?? "0.4pt", size);
+  const sides = ["top", "right", "bottom", "left"].map(side => options.get(side + "line") === "false" ? "0" : width);
+  const inner = ["innertopmargin", "innerrightmargin", "innerbottommargin", "innerleftmargin"]
+    .map((name, i) => emLength(options.get(name) ?? (i % 2 ? "10pt" : "5pt"), size) ?? "0.5em");
+  const skip = ["skipabove", "skipbelow"].map(name => emLength(options.get(name) ?? "6pt", size) ?? "0.5em");
+  return [
+    background && "background: " + cssColor(background),
+    "border: 0 solid " + cssColor(line),
+    "border-width: " + sides.join(" "),
+    "padding: " + inner.join(" "),
+    "margin: " + skip[0] + " 0 " + skip[1],
+  ].filter(Boolean).join("; ");
+}
+
+// Collects what the PDF layout depends on: page geometry, body size, fonts, spacing, colors and box frames.
+export function readDocumentStyle(text) {
+  const source = text.replace(/(^|[^\\])%[^\r\n]*/g, "$1");
+  const style = { size: 10, paper: paperSizes.letterpaper, margins: undefined, lengths: {}, fonts: {}, colors: new Map(), boxes: new Map() };
+  const geometry = new Map();
+  const command = /\\(documentclass|usepackage|geometry|setlength|setlist|setmainfont|setmainhangulfont|definecolor|newmdenv)(?![a-zA-Z@])/g;
+  for (let match; (match = command.exec(source));) {
+    const name = match[1];
+    const option = readGroup(source, command.lastIndex, "[");
+    const first = readGroup(source, option?.end ?? command.lastIndex);
+    if (!first && name !== "newmdenv") continue;
+    if (name === "documentclass") {
+      for (const value of option?.value.split(",") ?? []) {
+        const key = value.trim();
+        if (/^1[012]pt$/.test(key)) style.size = Number(key.slice(0, 2));
+        if (paperSizes[key]) style.paper = paperSizes[key];
+      }
+    }
+    else if ((name === "usepackage" && first.value.trim() === "geometry") || name === "geometry") {
+      for (const [key, value] of readOptions(name === "geometry" ? first.value : option?.value)) {
+        if (paperSizes[key]) style.paper = paperSizes[key];
+        else geometry.set(key, value);
+      }
+    }
+    else if (name === "setlength") {
+      const value = readGroup(source, first.end)?.value;
+      const key = first.value.trim().slice(1);
+      if (key === "parindent" || key === "parskip") style.lengths[key] = value;
+    }
+    else if (name === "setlist" && !option) {
+      for (const [key, value] of readOptions(first.value)) {
+        if (key === "itemsep" || key === "topsep" || key === "parsep") style.lengths[key] = value;
+        if (key === "nosep" || key === "noitemsep") style.lengths.itemsep = "0pt";
+        if (key === "nosep") style.lengths.topsep = style.lengths.parsep = "0pt";
+      }
+    }
+    else if (name === "setmainfont") style.fonts.main = first.value.trim();
+    else if (name === "setmainhangulfont") style.fonts.hangul = first.value.trim();
+    else if (name === "definecolor") {
+      const model = readGroup(source, first.end);
+      const spec = model && readGroup(source, model.end);
+      const color = spec && modelColor(model.value.trim(), spec.value);
+      if (color) style.colors.set(first.value.trim(), color);
+    }
+    else if (name === "newmdenv") {
+      const box = readGroup(source, option?.end ?? command.lastIndex);
+      if (box) style.boxes.set(box.value.trim(), readOptions(option?.value));
+    }
+  }
+  // Points per millimetre, then the side margins geometry resolves when only some are given.
+  const toMm = value => {
+    const points = lengthInPt(value, style.size);
+    return points === undefined ? undefined : points * 25.4 / 72.27;
+  };
+  const [paperWidth] = style.paper;
+  const margin = toMm(geometry.get("margin") ?? geometry.get("hmargin"));
+  let left = toMm(geometry.get("left") ?? geometry.get("lmargin") ?? geometry.get("inner")) ?? margin;
+  let right = toMm(geometry.get("right") ?? geometry.get("rmargin") ?? geometry.get("outer")) ?? margin;
+  const textWidth = toMm(geometry.get("textwidth") ?? geometry.get("width"));
+  if (textWidth !== undefined) {
+    if (left === undefined && right === undefined) left = right = (paperWidth - textWidth) / 2;
+    else if (left === undefined) left = paperWidth - textWidth - right;
+    else right ??= paperWidth - textWidth - left;
+  }
+  if (left !== undefined || right !== undefined) {
+    left ??= right;
+    right ??= left;
+    const top = toMm(geometry.get("top") ?? geometry.get("tmargin") ?? geometry.get("vmargin")) ?? margin ?? 25;
+    const bottom = toMm(geometry.get("bottom") ?? geometry.get("bmargin") ?? geometry.get("vmargin")) ?? margin ?? 25;
+    style.margins = { left, right, top, bottom };
+  }
+  for (const [name, options] of style.boxes) style.boxes.set(name, boxStyle(options, style.colors, style.size));
+  return style;
+}
+
+function quoteFont(name) {
+  return '"' + name.replace(/["\\]/g, "") + '"';
+}
+
+// Page CSS for one document style. Sizes follow the LaTeX classes and scale with the page width.
+function documentStyleSheet(style) {
+  const sizes = fontSizes[style.size];
+  const normal = sizes[4];
+  const ratio = index => Number((sizes[index] / normal).toFixed(4));
+  const length = (name, fallback) => emLength(style.lengths[name] ?? "", style.size) ?? fallback;
+  const fonts = [style.fonts.main, "KaTeX_Main", style.fonts.hangul, "Apple SD Gothic Neo", "Noto Serif CJK KR", "serif"]
+    .filter(Boolean).map(name => name === "serif" ? name : quoteFont(name)).join(", ");
+  const sizeRules = sizeNames.map((name, index) => `.${name} { font-size: calc(var(--size) * ${ratio(index)}); }`).join("\n");
+  return `
+    .page {
+      --font: ${fonts};
+      --parindent: ${length("parindent", "1.5em")};
+      --parskip: ${length("parskip", "0px")};
+      --smallskipamount: 0.3em;
+      --medskipamount: 0.6em;
+      --bigskipamount: 1.2em;
+      --labelsep: 0.5em;
+      font-family: var(--font);
+    }
+    .page .list { --topsep: ${length("topsep", "0.8em")}; --parsep: ${length("parsep", "0.4em")}; --itemsep: ${length("itemsep", "0.4em")}; }
+    .page .list .list { --topsep: ${length("topsep", "0.4em")}; --parsep: ${length("parsep", "0.2em")}; --itemsep: ${length("itemsep", "0.2em")}; }
+    .page .list.center, .page .list.flushleft, .page .list.flushright { --topsep: 0.6em; }
+    ${sizeRules}
+    .katex { font-family: ${fonts.replace(/^"[^"]*", (?="KaTeX_Main")/, "")}; }
+    h2 { font-size: calc(var(--size) * ${ratio(6)}); }
+    h3 { font-size: calc(var(--size) * ${ratio(5)}); }
+    h4 { font-size: var(--size); }
+    .title { font-size: calc(var(--size) * ${ratio(7)}); }
+    .author, .date { font-size: calc(var(--size) * ${ratio(5)}); }
+  `;
+}
+
 // Turns a tabular body into rows of cell sources; latex.js has no tabular support.
 export function parseTabular(body, name = "tabular") {
   let cursor = 0;
@@ -329,11 +546,15 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
         args.push(optional?.value ?? macro.defaultArg);
         macroEnd = optional?.end ?? macroEnd;
       }
+      const single = /\s*(\\[a-zA-Z@]+|\\.|[^\s{}%\\])/y;
       while (args.length < macro.parameters) {
         const group = readGroup(text, macroEnd);
-        if (!group) break;
-        args.push(group.value);
-        macroEnd = group.end;
+        single.lastIndex = macroEnd;
+        // TeX also takes one token as an argument, as in \MI XY.
+        const token = group ? undefined : single.exec(text);
+        if (!group && !token) break;
+        args.push(group?.value ?? token[1]);
+        macroEnd = group?.end ?? single.lastIndex;
       }
       if (args.length === macro.parameters) {
         let expanded = macro.expansion.replace(/##|#([1-9])/g, (_, index) => index ? args[Number(index) - 1] ?? "" : "#");
@@ -360,6 +581,14 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
         if (opening) {
           for (let option; (option = readGroup(text, argEnd, "["));) argEnd = option.end;
           argEnd = readGroup(text, argEnd)?.end ?? argEnd;
+          // latex.js cannot group a list, so a centered minipage becomes a center block that keeps \centering inside.
+          const centered = /^\s*\\centering(?![a-zA-Z@])/.exec(text.slice(argEnd));
+          const whole = centered && environmentRanges(text, start, name).ranges.at(-1);
+          if (whole?.start === start) {
+            const inner = text.slice(argEnd + centered[0].length, whole.end - "\\end{minipage}".length);
+            replace(start, whole.end, "\\begin{center}" + replaceBody(inner, preamble, addPlaceholder, expansionBudget, depth + 1, false) + "\\end{center}");
+            continue;
+          }
         }
         replace(start, argEnd, "");
       }
@@ -391,7 +620,7 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
           const caption = inlineMacro(title + (option?.value ? " (" + option.value + ")" : ""));
           heading = "\\textbf{" + caption + ".} ";
         }
-        else if (opening && preamble.boxes.has(name)) heading = addPlaceholder({ box: true });
+        else if (opening && preamble.boxes.has(name)) heading = addPlaceholder({ box: preamble.style.boxes.get(name) ?? "" });
         replace(start, option?.end ?? env.end, "\\" + command + "{quote}" + heading);
       }
       else if (Object.hasOwn(matrixDelimiters, name)) {
@@ -449,7 +678,33 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
     else if (command === "toprule" || command === "midrule" || command === "bottomrule") {
       replace(start, readGroup(text, end, "[")?.end ?? end, "\\hline ");
     }
-    else if (referenceCommands.has(command) || command === "label" || command === "color") {
+    else if (command === "color" || command === "textcolor" || command === "colorbox") {
+      // Text colors become marker pairs that the DOM pass wraps in a span; KaTeX reads hex colors in math, written without # since latex.js takes # as a parameter.
+      let argEnd = end;
+      const model = readGroup(text, argEnd, "[");
+      argEnd = model?.end ?? argEnd;
+      const name = readGroup(text, argEnd);
+      if (!name) continue;
+      const rgb = model ? modelColor(model.value.trim(), name.value) : parseColor(name.value, preamble.style.colors);
+      const content = command === "color" ? undefined : readGroup(text, name.end);
+      if (command !== "color" && !content) continue;
+      if (math) {
+        replace(start, name.end, rgb && command !== "colorbox" ? "\\" + command + "{" + cssColor(rgb).slice(1) + "}" : "");
+        continue;
+      }
+      const scopeEnd = content ? content.end - 1 : colorScopeEnd(text, name.end);
+      const inner = replaceBody(text.slice(content ? content.end - content.value.length - 1 : name.end, scopeEnd),
+        preamble, addPlaceholder, expansionBudget, depth + 1, false);
+      if (!rgb || depth >= 16) replace(start, content?.end ?? scopeEnd, content ? "{" + inner + "}" : inner);
+      else {
+        const marker = { [command === "colorbox" ? "background" : "color"]: cssColor(rgb) };
+        const open = addPlaceholder(marker);
+        const close = addPlaceholder({ colorEnd: marker });
+        replace(start, content?.end ?? scopeEnd, (content ? "{" : "") + open + inner + close + (content ? "}" : ""));
+      }
+    }
+    else if (command === "tableofcontents") replace(start, end, "\\tableofcontents" + addPlaceholder({ toc: true }));
+    else if (referenceCommands.has(command) || command === "label") {
       let argEnd = end + (text[end] === "*" ? 1 : 0);
       for (let option; (option = readGroup(text, argEnd, "["));) argEnd = option.end;
       const argument = readGroup(text, argEnd);
@@ -478,9 +733,10 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
   return parts.length ? parts.join("") + text.slice(cursor) : text;
 }
 
-export function prepareLiveSource(text, addPlaceholder = value => value.figure ? "\\texttt{TikZ figure}" : "") {
+export function prepareLiveSource(text, addPlaceholder = value => value.figure ? "\\texttt{TikZ figure}" : "", context = {}) {
   const document = findDocumentStart(text);
   const preamble = preparePreamble(document ? text.slice(0, document.start) : text, !document);
+  context.style = preamble.style;
   const body = replaceBody(text.slice(document?.end ?? preamble.cursor), preamble, addPlaceholder, { remaining: 256_000 });
   if (document) return preamble.header + preamble.text + text.slice(document.start, document.end) + body;
   // Keep the wrapper on the first line so parser line numbers refer to the source.
@@ -559,6 +815,46 @@ export function recoverLiveSource(text, location, addPlaceholder) {
   return text.slice(0, start) + preserveLines(original, placeholder) + text.slice(end);
 }
 
+// A block placeholder replaces its whole paragraph when nothing else in it has content.
+function replaceBlock(node, block) {
+  const paragraph = node.closest("p");
+  const alone = paragraph && [...paragraph.childNodes].every(child =>
+    child === node || (!child.textContent.trim() && (child.nodeType === Node.TEXT_NODE || child.localName === "span")));
+  (alone ? paragraph : node).replaceWith(block);
+}
+
+// latex.js leaves \tableofcontents empty, so the entries are copied from the numbered headings.
+function fillContents(toc, fragment) {
+  const document = toc.ownerDocument;
+  for (const heading of fragment.querySelectorAll("h2[id], h3[id], h4[id]")) {
+    if (heading.tagName === "H4") continue;
+    const entry = document.createElement("a");
+    entry.className = "live-toc-" + heading.tagName.toLowerCase();
+    entry.dataset.target = heading.id;
+    const text = heading.cloneNode(true);
+    const number = /^\s*(\d[\d.]*)\s/.exec(text.textContent)?.[1];
+    if (number) {
+      const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+      let rest = number.length;
+      for (let node; (node = walker.nextNode());) {
+        const trimmed = node.textContent.trimStart();
+        const cut = Math.min(rest, trimmed.length);
+        node.textContent = trimmed.slice(cut).trimStart();
+        rest -= cut;
+        if (rest <= 0 && node.textContent) break;
+      }
+      const label = document.createElement("span");
+      label.className = "live-toc-number";
+      label.textContent = number;
+      entry.append(label);
+    }
+    const title = document.createElement("span");
+    title.append(...text.childNodes);
+    entry.append(title);
+    toc.append(entry);
+  }
+}
+
 function renderTable(document, rows, renderCell) {
   const table = document.createElement("table");
   table.className = "live-table";
@@ -593,19 +889,29 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
     return "\\verb|" + id + "|";
   }
   function fillPlaceholders(fragment) {
+    const colorStarts = new Map();
+    const colorEnds = [];
     for (const node of placeholders.size ? fragment.querySelectorAll("code.tt") : []) {
       const placeholder = placeholders.get(node.textContent);
       if (!placeholder) continue;
       const document = node.ownerDocument;
-      if (placeholder.box) {
-        node.closest(".list.quote")?.classList.add("live-box");
+      if (placeholder.box !== undefined) {
+        const box = node.closest(".list.quote");
+        box?.classList.add("live-box");
+        if (placeholder.box) box?.setAttribute("style", placeholder.box);
         node.remove();
+      }
+      else if (placeholder.color || placeholder.background) colorStarts.set(placeholder, node);
+      else if (placeholder.colorEnd) colorEnds.push([placeholder.colorEnd, node]);
+      else if (placeholder.toc) {
+        const toc = document.createElement("div");
+        toc.className = "live-toc";
+        replaceBlock(node, toc);
       }
       else if (placeholder.rule) {
         const rule = document.createElement("hr");
         rule.className = "live-rule";
-        const paragraph = node.closest("p");
-        (paragraph?.textContent.trim() === node.textContent ? paragraph : node).replaceWith(rule);
+        replaceBlock(node, rule);
       }
       else if (placeholder.verbatim !== undefined) {
         const pre = document.createElement("pre");
@@ -625,6 +931,25 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
         node.textContent = placeholder.snippet;
       }
     }
+    // Inner colors close first, so wrapping from the last end marker keeps outer ranges intact.
+    for (const [marker, end] of colorEnds.reverse()) {
+      const start = colorStarts.get(marker);
+      colorStarts.delete(marker);
+      if (start?.parentNode && end.parentNode && start.compareDocumentPosition(end) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        const range = end.ownerDocument.createRange();
+        range.setStartAfter(start);
+        range.setEndBefore(end);
+        const span = end.ownerDocument.createElement("span");
+        if (marker.color) span.style.color = marker.color;
+        else span.style.backgroundColor = marker.background;
+        span.append(range.extractContents());
+        range.insertNode(span);
+      }
+      start?.remove();
+      end.remove();
+    }
+    for (const start of colorStarts.values()) start.remove();
+    for (const toc of fragment.querySelectorAll(".live-toc")) fillContents(toc, fragment);
     return fragment;
   }
   function renderCell(source) {
@@ -632,11 +957,12 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
     const fragment = fillPlaceholders(generator.domFragment());
     return fragment.querySelector(".body") ?? fragment;
   }
-  let source = prepareLiveSource(text, addPlaceholder);
+  const context = {};
+  let source = prepareLiveSource(text, addPlaceholder, context);
   for (let attempt = 0; ; attempt++) {
     try {
       const generator = parse(source, { generator: new HtmlGenerator({ hyphenate: false }) });
-      return { generator, fragment: fillPlaceholders(generator.domFragment()) };
+      return { generator, fragment: fillPlaceholders(generator.domFragment()), style: context.style };
     }
     catch (error) {
       const recovered = attempt < 24 && (dropUnknownMacro(source, error) ?? recoverLiveSource(source, error?.location?.start, addPlaceholder));
@@ -666,6 +992,24 @@ function loadStylesheet(parent, path) {
   });
 }
 
+function applyDocumentStyle(paper, sheet, style) {
+  const css = documentStyleSheet(style);
+  if (sheet.textContent !== css) sheet.textContent = css;
+  const [paperWidth, paperHeight] = style.paper;
+  const paperPoints = paperWidth * 72.27 / 25.4;
+  // Body text keeps its share of the paper width, so line breaks stay close to the PDF.
+  paper.style.setProperty("--size", `calc(var(--pw) * ${(style.size / paperPoints).toFixed(5)})`);
+  const share = mm => Number((mm / paperWidth * 100).toFixed(3));
+  const margins = style.margins ?? { left: paperWidth * 0.18, right: paperWidth * 0.18, top: paperHeight * 0.12, bottom: paperHeight * 0.12 };
+  if (style.margins) {
+    paper.style.setProperty("--marginleftwidth", share(margins.left) + "%");
+    paper.style.setProperty("--textwidth", share(paperWidth - margins.left - margins.right) + "%");
+    paper.style.setProperty("--marginrightwidth", share(margins.right) + "%");
+  }
+  paper.style.paddingTop = `calc(var(--pw) * ${share(margins.top) / 100})`;
+  paper.style.paddingBottom = `calc(var(--pw) * ${share(margins.bottom) / 100})`;
+}
+
 export function createLiveView(section, labels, post) {
   const errorBar = section.querySelector(".live-error");
   const errorPrefix = errorBar.querySelector("[data-label]");
@@ -678,6 +1022,7 @@ export function createLiveView(section, labels, post) {
   let rendered;
   let frame;
   let paper;
+  let documentStyle;
   let failure;
   let hiddenScroll = 0;
 
@@ -704,21 +1049,31 @@ export function createLiveView(section, labels, post) {
     paper = document.createElement("div");
     paper.className = "page";
     const theme = document.createElement("style");
+    // The page is always white paper with black ink, scaled to the pane like a PDF page fitted to width.
     theme.textContent = `
+      :host { display: block; container-type: inline-size; }
       .page {
+        --pw: clamp(480px, 100cqw - 32px, 1000px);
         box-sizing: border-box;
-        min-width: 0;
-        max-width: 56rem;
-        margin: 0 auto;
-        padding: clamp(16px, 4vw, 40px);
-        background: var(--bg);
-        color: var(--fg);
-        text-align: start;
+        width: var(--pw);
+        margin: 16px auto;
+        background: #fff;
+        color: #000;
+        color-scheme: light;
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 12%), 0 2px 10px rgb(0 0 0 / 18%);
         overflow-wrap: anywhere;
       }
       .body { min-width: 0; }
-      a { color: var(--accent); }
-      .live-box { border-inline-start: 2px solid; padding-inline-start: 0.8em; }
+      a { color: inherit; }
+      .katex-display { overflow-x: auto; overflow-y: hidden; }
+      .live-box { margin-left: 0; margin-right: 0; border: 0.04em solid; padding: 0.45em 0.9em; }
+      .live-toc { margin-top: 0.8em; }
+      .live-toc a { display: flex; cursor: pointer; text-decoration: none; }
+      .live-toc a:hover > span:last-child { text-decoration: underline; }
+      .live-toc-h2 { font-weight: bold; margin-top: 0.9em; }
+      .live-toc-h3 { margin-top: 0.35em; padding-left: 1.5em; }
+      .live-toc-number { flex: none; min-width: 1.6em; }
+      .live-toc-h3 .live-toc-number { min-width: 2.4em; }
       .live-verbatim { white-space: pre-wrap; font-size: 0.85em; margin: 0.6em 0; }
       .live-rule { border: 0; border-top: 1px solid; margin: 0.6em 0; opacity: 0.6; }
       .live-table { border-collapse: collapse; margin: 0.6em auto; }
@@ -732,7 +1087,12 @@ export function createLiveView(section, labels, post) {
         padding: 0.15em 0.45em;
       }
     `;
-    shadow.append(theme, paper);
+    documentStyle = document.createElement("style");
+    shadow.append(theme, documentStyle, paper);
+    paper.addEventListener("click", event => {
+      const target = event.target.closest?.("[data-target]")?.dataset.target;
+      if (target) paper.querySelector("#" + CSS.escape(target))?.scrollIntoView({ block: "start" });
+    });
 
     loading = Promise.all([import("./latexjs/latex.mjs"), ...styles]).then(
       ([latex, , article, book]) => {
@@ -760,13 +1120,14 @@ export function createLiveView(section, labels, post) {
     let message;
     try {
       if (loadResult.failed) throw new Error(labels.liveLoadError);
-      const { generator, fragment } = parseLiveDocument(text, loadResult.latex, labels);
+      const { generator, fragment, style } = parseLiveDocument(text, loadResult.latex, labels);
       // Keep generated links from navigating the viewer away from the bridge page.
       for (const link of fragment.querySelectorAll('a[href]:not([href^="#"])')) link.removeAttribute("href");
       const bookLayout = generator.macroManager.stylesheets().includes("css/book.css");
       loadResult.article.disabled = bookLayout;
       loadResult.book.disabled = !bookLayout;
       generator.applyLengthsAndGeometryToDom(paper);
+      applyDocumentStyle(paper, documentStyle, style);
       paper.replaceChildren(fragment);
       failure = undefined;
       message = { type: "liveRendered", version, ms: Math.round(performance.now() - started) };
