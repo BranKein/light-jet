@@ -6,6 +6,18 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.SimplePersistentStateComponent
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
+import com.intellij.util.messages.Topic
+
+/** Published on the EDT after the LaTeX settings were applied. */
+internal fun interface LatexSettingsListener {
+  fun settingsChanged()
+
+  companion object {
+    @Topic.AppLevel
+    @JvmField
+    val TOPIC = Topic("LaTeX settings", LatexSettingsListener::class.java, Topic.BroadcastDirection.NONE)
+  }
+}
 
 @Service(Service.Level.APP)
 @State(name = "LightJetLatexSettings", storages = [Storage("lightjet-latex.xml", roamingType = RoamingType.DISABLED)])

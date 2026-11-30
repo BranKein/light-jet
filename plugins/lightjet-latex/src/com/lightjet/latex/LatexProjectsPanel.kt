@@ -13,6 +13,7 @@ import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.panels.VerticalLayout
+import com.lightjet.latex.preview.LatexPreviewService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -52,7 +53,9 @@ internal class LatexProjectsPanel(
   private val log = JButton(LatexBundle.message("projects.open.log")).apply {
     addActionListener { projectsList.selectedValue?.main?.let(openLog) }
   }
-  // TODO: Add Open Preview for the selected main once the PDF editor is available.
+  private val preview = JButton(LatexBundle.message("projects.open.preview")).apply {
+    addActionListener { projectsList.selectedValue?.main?.let { project.service<LatexPreviewService>().open(it) } }
+  }
 
   fun openLogFor(main: Path) = openLog(main)
 
@@ -88,6 +91,7 @@ internal class LatexProjectsPanel(
     add(JPanel(VerticalLayout(0)).apply {
       add(JPanel(FlowLayout(FlowLayout.LEADING)).apply {
         add(compile)
+        add(preview)
         add(log)
         add(editor.rename)
       })
@@ -141,6 +145,7 @@ internal class LatexProjectsPanel(
     val main = projectsList.selectedValue?.main
     val report = main?.let(diagnostics::report)
     compile.isEnabled = main != null
+    preview.isEnabled = main != null
     log.isEnabled = report != null || (main != null && project.service<LatexCompileService>().recentLog(main) != null)
     editor.updateButtons()
     problemsList.setListData(report?.problems.orEmpty().toTypedArray())
