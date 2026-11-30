@@ -13,7 +13,6 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Key
-import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.util.io.BaseDataReader
 import com.intellij.util.io.BaseOutputReader
 import com.intellij.util.messages.Topic
@@ -192,8 +191,7 @@ internal class LatexCompileService(private val project: Project, private val sco
     NotificationGroupManager.getInstance().getNotificationGroup("LightJet LaTeX")
       .createNotification(LatexBundle.message("notification.title.failure"), result.status(), NotificationType.ERROR)
       .addAction(NotificationAction.createSimpleExpiring(LatexBundle.message("notification.action.open.log")) {
-        val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(LATEX_TOOL_WINDOW_ID)
-        toolWindow?.activate { toolWindow.openLatexLog(result.main) }
+        openLatexLog(project, result.main)
       })
       .notify(project)
   }

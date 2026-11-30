@@ -9,22 +9,15 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
-import com.intellij.openapi.fileEditor.FileEditor
-import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
-import com.intellij.openapi.util.UserDataHolderBase
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.JBColor
-import com.intellij.ui.components.JBLabel
-import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
 import com.intellij.ui.jcef.JBCefJSQuery
 import com.intellij.ui.jcef.utils.JBCefStreamResourceHandler
 import com.lightjet.latex.LatexBundle
-import com.lightjet.latex.LatexProjectsService
 import com.lightjet.latex.LatexResources
 import com.lightjet.latex.LatexSettings
 import com.lightjet.latex.LatexSettingsListener
@@ -33,39 +26,32 @@ import org.cef.misc.IntRef
 import org.cef.misc.StringRef
 import org.cef.network.CefResponse
 import java.awt.BorderLayout
-import java.beans.PropertyChangeListener
-import javax.swing.JComponent
+import java.nio.file.Path
 import javax.swing.JPanel
-import javax.swing.SwingConstants
 
 private val LOG = logger<LatexPreviewEditor>()
 private const val INDEX = "viewer/index.html"
 
-/** One windowed browser per tab. It is created with the editor and disposed with it. */
-internal class LatexPreviewEditor(private val project: Project, private val file: LatexPreviewFile) : UserDataHolderBase(), FileEditor {
+/** The PDF component of a visible preview pane. */
+internal class LatexPreviewEditor(private val project: Project, private val main: Path) : Disposable {
   private val service = project.service<LatexPreviewService>()
-  private val main = file.main
   private val key = latexPreviewKey(main)
-  private val panel = JPanel(BorderLayout())
+  val component = JPanel(BorderLayout())
   private val banner = EditorNotificationPanel(EditorNotificationPanel.Status.Error).apply { isVisible = false }
-  private val browser: JBCefBrowser?
+  private val browser: JBCefBrowser
+  val preferredFocusedComponent get() = browser.component
   private val page = LatexPreviewPage()
   private var theme: LatexPreviewTheme? = null
   @Volatile private var disposed = false
 
   init {
-    panel.add(banner, BorderLayout.NORTH)
-    browser = if (JBCefApp.isSupported()) createBrowser() else null
-    if (browser == null) {
-      panel.add(JBLabel(LatexBundle.message("preview.unsupported"), SwingConstants.CENTER), BorderLayout.CENTER)
-    }
-    else {
-      panel.add(browser.component, BorderLayout.CENTER)
-      ApplicationManager.getApplication().messageBus.connect(this).apply {
-        subscribe(LafManagerListener.TOPIC, LafManagerListener { sendTheme() })
-        subscribe(EditorColorsManager.TOPIC, EditorColorsListener { sendTheme() })
-        subscribe(LatexSettingsListener.TOPIC, LatexSettingsListener { sendTheme() })
-      }
+    component.add(banner, BorderLayout.NORTH)
+    browser = createBrowser()
+    component.add(browser.component, BorderLayout.CENTER)
+    ApplicationManager.getApplication().messageBus.connect(this).apply {
+      subscribe(LafManagerListener.TOPIC, LafManagerListener { sendTheme() })
+      subscribe(EditorColorsManager.TOPIC, EditorColorsListener { sendTheme() })
+      subscribe(LatexSettingsListener.TOPIC, LatexSettingsListener { sendTheme() })
     }
     service.editorOpened(main, this)
   }
@@ -110,12 +96,12 @@ internal class LatexPreviewEditor(private val project: Project, private val file
         pdfChanged()
       }
       is LatexViewerMessage.Rendered -> {
-        LOG.debug { "Rendered ${file.name} version ${message.version} in ${message.ms} ms" }
+        LOG.debug { "Rendered $main version ${message.version} in ${message.ms} ms" }
         banner.isVisible = false
         page.rendered(message.version, currentVersion())?.let(::execute)
       }
       is LatexViewerMessage.Error -> {
-        LOG.debug { "Preview error in ${file.name}: ${message.message}" }
+        LOG.debug { "Preview error in $main: ${message.message}" }
         banner.text = LatexBundle.message("preview.error", message.message)
         banner.isVisible = true
         page.failed()?.let(::execute)
@@ -153,33 +139,9 @@ internal class LatexPreviewEditor(private val project: Project, private val file
   }
 
   private fun execute(call: String) {
-    val browser = browser ?: return
     if (disposed || browser.isDisposed) return
     browser.cefBrowser.executeJavaScript("window.lightjetViewer.$call", LatexResources.url(INDEX), 0)
   }
-
-  override fun getComponent(): JComponent = panel
-
-  override fun getPreferredFocusedComponent(): JComponent? = browser?.component
-
-  override fun getName(): String = LatexBundle.message("preview.editor.name")
-
-  override fun getFile(): VirtualFile = file
-
-  override fun setState(state: FileEditorState) {}
-
-  override fun isModified(): Boolean = false
-
-  override fun isValid(): Boolean = !disposed
-
-  override fun selectNotify() {
-    // Saving a shared file compiles the project whose preview was looked at last.
-    project.service<LatexProjectsService>().markViewed(main)
-  }
-
-  override fun addPropertyChangeListener(listener: PropertyChangeListener) {}
-
-  override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
 
   override fun dispose() {
     disposed = true
