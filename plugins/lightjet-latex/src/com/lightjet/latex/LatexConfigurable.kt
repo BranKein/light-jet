@@ -77,7 +77,10 @@ internal class LatexConfigurable : BoundConfigurable(LatexBundle.message("settin
         detectLink = link(LatexBundle.message("settings.tool.detect")) { updateTools(refresh = true) }.component
       }
       row {
-        checkBox(LatexBundle.message("settings.compile.on.save")).bindSelected(settings::compileOnSave)
+        checkBox(LatexBundle.message("settings.compile.on.save")).bindSelected({ settings.compileOnSave }, { enabled ->
+          settings.compileOnSave = enabled
+          ApplicationManager.getApplication().messageBus.syncPublisher(LatexSettingsListener.TOPIC).settingsChanged()
+        })
       }
       row {
         checkBox(LatexBundle.message("settings.sync.on.double.click")).bindSelected(settings::syncOnDoubleClick)
