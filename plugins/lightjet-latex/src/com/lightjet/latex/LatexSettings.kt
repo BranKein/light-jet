@@ -20,5 +20,6 @@ internal class LatexSettings : SimplePersistentStateComponent<LatexSettings.Sett
     var liveRendering by property(false)
     var invertPdfInDarkTheme by property(false)
     var extraArgs by string()
+    var mathPreview by property(true)
   }
 }

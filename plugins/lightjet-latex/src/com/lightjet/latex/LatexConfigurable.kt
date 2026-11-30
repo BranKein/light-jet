@@ -4,6 +4,7 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.service
+import com.intellij.openapi.components.serviceIfCreated
 import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
@@ -14,6 +15,7 @@ import com.intellij.ui.dsl.builder.bindItem
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
+import com.lightjet.latex.math.LatexMathBrowser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -84,6 +86,12 @@ internal class LatexConfigurable : BoundConfigurable(LatexBundle.message("settin
       }
       row {
         checkBox(LatexBundle.message("settings.invert.pdf")).bindSelected(settings::invertPdfInDarkTheme)
+      }
+      row {
+        checkBox(LatexBundle.message("settings.math.preview")).bindSelected({ settings.mathPreview }, { enabled ->
+          settings.mathPreview = enabled
+          serviceIfCreated<LatexMathBrowser>()?.settingChanged(enabled)
+        })
       }
       row(LatexBundle.message("settings.extra.args")) {
         textField().align(AlignX.FILL).bindText({ settings.extraArgs.orEmpty() }, { settings.extraArgs = it })
