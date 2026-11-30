@@ -15,6 +15,10 @@
     <applicationConfigurable parentId="tools" id="lightjet.latex"
                              instance="com.lightjet.latex.LatexConfigurable"
                              bundle="messages.LatexBundle" key="settings.display.name"/>
+    <projectConfigurable parentId="lightjet.latex" id="lightjet.latex.projects"
+                         instance="com.lightjet.latex.LatexProjectsConfigurable"
+                         bundle="messages.LatexBundle" key="projects.title"/>
+    <postStartupActivity implementation="com.lightjet.latex.LatexProjectsStartup"/>
     <toolWindow id="LaTeX" anchor="left" icon="AllIcons.FileTypes.Text"
                 factoryClass="com.lightjet.latex.LatexToolWindowFactory"/>
     <notificationGroup id="LightJet LaTeX" displayType="BALLOON"

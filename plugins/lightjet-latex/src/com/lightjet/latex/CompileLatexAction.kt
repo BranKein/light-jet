@@ -24,9 +24,8 @@ internal class CompileLatexAction : DumbAwareAction() {
     val project = e.project ?: return
     val document = editorDocument(e) ?: return
     val file = texFile(document) ?: return
-    FileDocumentManager.getInstance().saveDocument(document)
     ToolWindowManager.getInstance(project).getToolWindow(LATEX_TOOL_WINDOW_ID)?.show()
-    project.service<LatexCompileService>().compile(file.toNioPath())
+    project.service<LatexProjectsService>().compileManually(file.toNioPath(), document)
   }
 
   private fun editorDocument(e: AnActionEvent): Document? {

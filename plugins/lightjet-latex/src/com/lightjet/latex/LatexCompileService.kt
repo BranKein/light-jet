@@ -69,6 +69,15 @@ internal class LatexCompileService(private val project: Project, private val sco
 
   private val slots = ConcurrentHashMap<Path, CompileSlot>()
   internal val log = LatexCompileLog()
+  private val recentLogs = LinkedHashMap<Path, LatexCompileLog>(8, 0.75f, true)
+
+  fun recentLog(main: Path): LatexCompileLog? = synchronized(recentLogs) { recentLogs[main] }
+
+  private fun startLog(main: Path): LatexCompileLog = synchronized(recentLogs) {
+    val projectLog = recentLogs.getOrPut(main, ::LatexCompileLog)
+    if (recentLogs.size > 8) recentLogs.remove(recentLogs.keys.first())
+    projectLog
+  }
 
   fun compile(main: Path) {
     val path = main.toAbsolutePath().normalize()
@@ -88,11 +97,16 @@ internal class LatexCompileService(private val project: Project, private val sco
     currentCoroutineContext().ensureActive()
     val publisher = project.messageBus.syncPublisher(LatexCompileListener.TOPIC)
     val started = TimeSource.Monotonic.markNow()
+    val projectLog = startLog(main)
+    val problems = linkedSetOf<LatexLogProblem>()
     log.started(main)
+    projectLog.started(main)
     publisher.compileStarted(main)
 
     fun outputLine(line: String) {
       log.output(main, line)
+      projectLog.output(main, line)
+      parseLatexLogLine(main.parent, line)?.let { synchronized(problems) { problems.add(it) } }
       publisher.outputLine(main, line)
     }
 
@@ -102,7 +116,8 @@ internal class LatexCompileService(private val project: Project, private val sco
     }
 
     val result = try {
-      val compiler = resolveCompiler(main)
+      val projectOverride = project.service<LatexProjectsService>().projectsFor(main).firstOrNull { it.main == main }?.compilerOverride
+      val compiler = resolveCompiler(main, projectOverride)
       val toolchain = service<LatexToolchain>()
       val executable = toolchain.detect(compiler.tool)
       if (executable == null) {
@@ -133,7 +148,10 @@ internal class LatexCompileService(private val project: Project, private val sco
 
     currentCoroutineContext().ensureActive()
     log.finished(result)
+    projectLog.finished(result)
     publisher.compileFinished(result)
+    val reported = synchronized(problems) { problems.filter { !result.success || !it.isError } }
+    project.service<LatexDiagnostics>().publish(result, reported)
     if (!result.success) withContext(Dispatchers.UI) { notifyFailure(result) }
   }
 
@@ -174,7 +192,8 @@ internal class LatexCompileService(private val project: Project, private val sco
     NotificationGroupManager.getInstance().getNotificationGroup("LightJet LaTeX")
       .createNotification(LatexBundle.message("notification.title.failure"), result.status(), NotificationType.ERROR)
       .addAction(NotificationAction.createSimpleExpiring(LatexBundle.message("notification.action.open.log")) {
-        ToolWindowManager.getInstance(project).getToolWindow(LATEX_TOOL_WINDOW_ID)?.activate(null)
+        val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(LATEX_TOOL_WINDOW_ID)
+        toolWindow?.activate { toolWindow.openLatexLog(result.main) }
       })
       .notify(project)
   }

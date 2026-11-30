@@ -1401,6 +1401,7 @@ plugins/kotlin/util/test-generator-api
 plugins/kotlin/util/test-generator-fir
 plugins/laf/macos
 plugins/laf/win10
+plugins/lightjet-latex
 plugins/lightjet-t3code
 plugins/lombok
 plugins/lombok/generated
