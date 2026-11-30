@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { prepareLiveSource, recoverLiveSource } from "../resources/viewer/live.mjs";
+import { braceBrackets, dropUnknownMacro, parseTabular, prepareLiveSource, recoverLiveSource } from "../resources/viewer/live.mjs";
 
 test("removes unsupported packages and simple preamble settings without shifting body lines", () => {
   const source = String.raw`\documentclass[12pt]{article}
@@ -80,13 +80,12 @@ test("prepares lecture-note math, boxes, theorem headings, and references", () =
   const prepared = prepareLiveSource(notes);
   const body = prepared.slice(prepared.indexOf("\\begin{document}"));
   assert.ok(body.includes("확률과 정보이론 강의 노트. 첫 번째 분기."));
-  assert.ok(body.includes("\\[\\begin{align*}"));
+  assert.ok(body.includes("\\[\\begin{aligned}"));
   assert.ok(body.includes("I(X;Y) &= H(X)"));
   assert.ok(body.includes("\\operatorname*{arg\\,max}_{x \\in \\mathcal{X}}"));
   assert.ok(body.includes("\\begin{quote}") && body.includes("\\textbf{보충.}"));
   assert.ok(body.includes("\\textbf{Lemma (Typical sequences).}"));
   assert.ok(body.includes("\\left(\\begin{smallmatrix}"));
-  assert.ok(body.includes("\\hline"));
   assert.ok(body.includes("핵심 요약.") && body.includes("Section~?? and ??."));
   assert.ok(body.includes("TikZ figure"));
   assert.doesNotMatch(body, /\\(?:toprule|midrule|bottomrule|label|ref|cite|draw)\b|\\(?:begin|end)\{tikzpicture\}/);
@@ -111,7 +110,7 @@ test("handles nested branches, balanced arguments, defaults, and cached preamble
 \begin{document}
 `;
   const prepare = text => prepareLiveSource(header + text + "\n\\end{document}").split("\\begin{document}").at(-1);
-  assert.match(prepare("\\greet{World}"), /\\textbf\{\{Hello \[friend\]\} \{World\}\}/);
+  assert.match(prepare("\\greet{World}"), /\\textbf\{\{Hello \{\[\}friend\{\]\}\} \{World\}\}/);
   assert.match(prepare("\\begin{hint}[Optional]\\greet[Hi]{there}\\titleword: \\detail\\end{hint}"),
     /\\begin\{quote\}\\textbf\{Hi \{there\}\}Hint: \{Nested \{braces\}\}\\end\{quote\}/);
   assert.doesNotMatch(prepareLiveSource(header + "\\end{document}"), /wrong|dropped/);
@@ -141,4 +140,75 @@ test("recovery can replace a body line without consuming the document wrapper", 
   const recovered = recoverLiveSource(source, { line: 1, offset: source.indexOf("\\unavailable") + 1 },
     ({ snippet }) => "\\verb|" + snippet + "|");
   assert.equal(recovered, "\\documentclass{article}\\begin{document}\\verb|\\unavailable{value}|\\end{document}");
+});
+
+test("rewrites constructs latex.js cannot parse in real lecture notes", () => {
+  const placeholders = [];
+  const add = value => (placeholders.push(value), "\\verb|p" + (placeholders.length - 1) + "|");
+  const source = String.raw`\documentclass{article}
+\begin{document}
+\hrule \rule{\linewidth}{0.4pt}
+\begin{itemize}[nosep]
+\item a
+\end{itemize}
+\begin{align*}
+P &= x && \text{(오류 $i$의 확률)} \\
+\end{align*}
+\begin{alignat}{2} a &= b \end{alignat}
+\begin{tabular}{l|c}
+\hline A & $x$ \\ \hline
+B & \textbf{y} \\
+\end{tabular}
+\end{document}`;
+  const prepared = prepareLiveSource(source, add);
+  assert.equal(prepared.split("\n").length, source.split("\n").length);
+  assert.doesNotMatch(prepared, /\\hrule|\\rule|\[nosep\]|align\*|alignat|tabular/);
+  assert.match(prepared, /\\\[\\begin\{aligned\}[\s\S]*\\text\{\(오류 \}i\\text\{의 확률\)\}[\s\S]*\\end\{aligned\}\\\]/);
+  assert.match(prepared, /\\\[\\begin\{aligned\} a &= b \\end\{aligned\}\\\]/);
+  assert.deepEqual(placeholders.slice(0, 2), [{ rule: true }, { rule: true }]);
+  const table = placeholders.find(value => value.table).table;
+  assert.deepEqual(table.map(row => row.cells.map(cell => cell.source)), [["A", "$x$"], ["B", "\\textbf{y}"]]);
+  assert.deepEqual(table.map(row => row.ruleAbove), [true, true]);
+});
+
+test("parses multicolumn cells and keeps escaped ampersands", () => {
+  const rows = parseTabular(String.raw`{ll} \multicolumn{2}{c}{Head} \\ a \& b & c`);
+  assert.deepEqual(rows.map(row => row.cells), [[{ span: 2, source: "Head" }], [{ span: 1, source: "a \\& b" }, { span: 1, source: "c" }]]);
+});
+
+test("drops every use of an unknown macro in the body at once", () => {
+  const source = "\\newcommand{\\foo}{x}\\begin{document}\\foo a \\foox \\foo* b\\end{document}";
+  assert.equal(dropUnknownMacro(source, { message: "unknown macro: \\foo" }), "\\newcommand{\\foo}{x}\\begin{document} a \\foox  b\\end{document}");
+  assert.equal(dropUnknownMacro(source, { message: "something else" }), undefined);
+});
+
+test("braces brackets in macro arguments except optional arguments", () => {
+  assert.equal(braceBrackets(String.raw`[정의] \,[6-19] a\\[2pt] \item[x] $[0,1]$`), "{[}정의{]} \\,{[}6-19{]} a\\\\[2pt] \\item[x] ${[}0,1{]}$");
+  const prepared = prepareLiveSource(String.raw`\newcommand{\slide}[1]{{\small\,[#1]}}\begin{document}\subsection{A \slide{6}} \textbf{[x]}\end{document}`);
+  assert.ok(prepared.endsWith(String.raw`\subsection{A {\small\,{[}6{]}}} \textbf{{[}x{]}}\end{document}`));
+});
+
+test("wraps a math command used in text mode where it failed", () => {
+  const source = "\\begin{document}a \\boxed{x\\mid y} b \\boxed{z}\\end{document}";
+  assert.equal(dropUnknownMacro(source, { message: "unknown macro: \\boxed", location: { start: { offset: 19 } } }),
+    "\\begin{document}a $\\boxed{x\\mid y}$ b \\boxed{z}\\end{document}");
+});
+
+test("drops body layout settings, unwraps minipage, and keeps verbatim text for the preview", () => {
+  const placeholders = [];
+  const add = value => (placeholders.push(value), "\\verb|p" + (placeholders.length - 1) + "|");
+  const source = String.raw`\begin{document}
+\renewcommand{\arraystretch}{1.25}\setlength{\parskip}{2pt}
+\noindent\begin{minipage}[c]{0.5\linewidth}
+\begin{verbatim}
+x = [1 2]; % not a comment
+\end{verbatim}
+\end{minipage}\hfill
+a $H\!x$
+\end{document}`;
+  const prepared = prepareLiveSource(source, add);
+  assert.equal(prepared.split("\n").length, source.split("\n").length);
+  assert.doesNotMatch(prepared, /renewcommand|arraystretch|setlength|minipage|hfill|verbatim\}/);
+  assert.match(prepared, /\$H\\negthinspace x\$/);
+  assert.deepEqual(placeholders, [{ verbatim: "x = [1 2]; % not a comment" }]);
 });

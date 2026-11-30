@@ -22,6 +22,12 @@ const formattingCommands = new Map([
 // Skip comments, control symbols and inline verbatim before interpreting control words.
 const bodyToken = /%[^\r\n]*|\\verb\*?([^a-zA-Z@\s]).*?\1|\\([a-zA-Z@]+|[^\r\n])|\$\$?/g;
 const opaqueEnvironments = new Set(["verbatim", "verbatim*"]);
+const bodyDeclarations = new Map([
+  ["newcommand", 2], ["renewcommand", 2], ["providecommand", 2], ["setlength", 2], ["addtolength", 2], ["setcounter", 2],
+]);
+const listEnvironments = new Set(["itemize", "enumerate", "description"]);
+const tableEnvironments = new Set(["tabular", "tabular*", "tabularx", "longtable"]);
+const textCommands = new Set(["text", "textrm", "textnormal", "mbox", "textup", "textit", "textbf"]);
 const beginOrEnd = /^\s*\{([a-zA-Z@][\w@*-]*)\}/;
 let cachedPreamble;
 
@@ -214,6 +220,89 @@ function skipVerbatim(text, name, start) {
   return index < 0 ? text.length : index + ending.length;
 }
 
+// latex.js rejects a bare ] inside a macro argument, as in \textbf{[정의]}; brace it unless it closes an optional argument.
+export function braceBrackets(text) {
+  let result = "";
+  let optional = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\") {
+      const name = /^\\(?:[a-zA-Z@]+|.)/.exec(text.slice(i))[0];
+      result += name;
+      i += name.length - 1;
+      if (text[i + 1] === "[" && /^\\(?:[a-zA-Z@]+|\\)$/.test(name)) {
+        optional++;
+        result += "[";
+        i++;
+      }
+    }
+    else if (c === "]" && optional) {
+      optional--;
+      result += c;
+    }
+    else if (c === "[" || c === "]") result += "{" + c + "}";
+    else result += c;
+  }
+  return result;
+}
+
+function splitTopLevel(text, separator) {
+  const parts = [];
+  let depth = 0;
+  let last = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\") {
+      if (separator === "\\\\" && text[i + 1] === "\\" && !depth) {
+        parts.push(text.slice(last, i));
+        i++;
+        const option = readGroup(text, i + 1, "[");
+        if (option) i = option.end - 1;
+        last = i + 1;
+        continue;
+      }
+      i++;
+    }
+    else if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (c === "$" && separator === "&") {
+      const close = text.indexOf("$", i + 1);
+      if (close > i) i = close;
+    }
+    else if (c === separator && !depth) {
+      parts.push(text.slice(last, i));
+      last = i + 1;
+    }
+  }
+  parts.push(text.slice(last));
+  return parts;
+}
+
+// Turns a tabular body into rows of cell sources; latex.js has no tabular support.
+export function parseTabular(body, name = "tabular") {
+  let cursor = 0;
+  const skips = name === "tabular*" || name === "tabularx" ? 2 : 1;
+  cursor = readGroup(body, cursor, "[")?.end ?? cursor;
+  for (let i = 0; i < skips; i++) cursor = readGroup(body, cursor)?.end ?? cursor;
+  const rows = [];
+  for (let row of splitTopLevel(body.slice(cursor), "\\\\")) {
+    row = row.replace(/%[^\r\n]*/g, "");
+    const rule = /\\(hline|toprule|midrule|bottomrule|cline\s*\{[^}]*\})/.test(row);
+    row = row.replace(/\\(hline|toprule|midrule|bottomrule)\b|\\cline\s*\{[^}]*\}/g, "").trim();
+    if (!row) {
+      if (rule && rows.length) rows.at(-1).ruleBelow = true;
+      else if (rule) rows.ruleAbove = true;
+      continue;
+    }
+    const cells = splitTopLevel(row, "&").map(cell => {
+      const multi = /^\s*\\multicolumn\s*\{(\d+)\}\s*\{[^}]*\}\s*\{([\s\S]*)\}\s*$/.exec(cell);
+      return multi ? { span: Number(multi[1]), source: multi[2].trim() } : { span: 1, source: cell.trim() };
+    });
+    rows.push({ cells, ruleAbove: rule });
+  }
+  return rows;
+}
+
 function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0, inMath = false) {
   const token = new RegExp(bodyToken);
   const parts = [];
@@ -261,8 +350,34 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       if (!env) continue;
       const { name } = env;
       const opening = command === "begin";
-      if (opening && opaqueEnvironments.has(name)) {
-        token.lastIndex = skipVerbatim(text, name, env.end);
+      if (opening && listEnvironments.has(name) && readGroup(text, env.end, "[")) {
+        // enumitem options such as [nosep] or [label=(\alph*)] are not understood by latex.js.
+        replace(start, readGroup(text, env.end, "[").end, "\\begin{" + name + "}");
+      }
+      else if (name === "minipage" && !math) {
+        // latex.js has no minipage; its contents still render in the column flow.
+        let argEnd = env.end;
+        if (opening) {
+          for (let option; (option = readGroup(text, argEnd, "["));) argEnd = option.end;
+          argEnd = readGroup(text, argEnd)?.end ?? argEnd;
+        }
+        replace(start, argEnd, "");
+      }
+      else if (opening && tableEnvironments.has(name) && !math) {
+        const table = environmentRanges(text, start, name).ranges.at(-1);
+        if (table?.start === start) {
+          const rows = parseTabular(text.slice(env.end, table.end - ("\\end{" + name + "}").length), name);
+          for (const row of rows) {
+            for (const cell of row.cells) cell.source = replaceBody(cell.source, preamble, addPlaceholder, expansionBudget, depth + 1, false);
+          }
+          replace(start, table.end, addPlaceholder({ table: rows }));
+        }
+      }
+      else if (opening && opaqueEnvironments.has(name)) {
+        // latex.js fails on some verbatim lines, so the block is shown as preformatted text instead.
+        const verbatimEnd = skipVerbatim(text, name, env.end);
+        const content = text.slice(env.end, Math.max(env.end, verbatimEnd - ("\\end{" + name + "}").length));
+        replace(start, verbatimEnd, addPlaceholder({ verbatim: content.replace(/^[ \t]*\r?\n/, "").replace(/\r?\n[ \t]*$/, "") }));
       }
       else if (opening && figureEnvironments.has(name)) {
         const figure = environmentRanges(text, start, name).ranges.at(-1);
@@ -286,18 +401,52 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
           "\\end{smallmatrix}\\right" + right + (math ? "" : "$"));
       }
       else if (displayEnvironments.has(name.replace(/\*$/, ""))) {
+        // latex.js only renders KaTeX's inner environments, so align becomes \[\begin{aligned}..\end{aligned}\].
+        const base = name.replace(/\*$/, "");
+        const inner = base === "gather" ? "gathered" : base === "equation" || base === "multline" ? "" : "aligned";
         if (opening && !math) {
           displays.push(name);
-          replace(start, env.end, "\\[" + match[0] + "{" + name + "}");
+          const argEnd = base === "alignat" ? readGroup(text, env.end)?.end ?? env.end : env.end;
+          replace(start, argEnd, "\\[" + (inner && "\\begin{" + inner + "}"));
         }
         else if (!opening && displays.at(-1) === name) {
           displays.pop();
-          replace(start, env.end, "\\end{" + name + "}\\]");
+          replace(start, env.end, (inner && "\\end{" + inner + "}") + "\\]");
         }
       }
       continue;
     }
-    if (command === "toprule" || command === "midrule" || command === "bottomrule") {
+    if (bodyDeclarations.has(command)) {
+      // Layout settings in the body, such as \renewcommand{\arraystretch}{1.25}, have no effect on the preview.
+      let declarationEnd = end + (text[end] === "*" ? 1 : 0);
+      for (let i = 0; i < bodyDeclarations.get(command); i++) {
+        declarationEnd = readGroup(text, declarationEnd, "[")?.end ?? declarationEnd;
+        declarationEnd = readGroup(text, declarationEnd)?.end ?? declarationEnd;
+      }
+      replace(start, declarationEnd, "");
+    }
+    else if (command === "hfill" || command === "vfill") replace(start, end, " ");
+    else if (command === "hrule" || (command === "rule" && !math)) {
+      let ruleEnd = end;
+      if (command === "rule") {
+        ruleEnd = readGroup(text, ruleEnd, "[")?.end ?? ruleEnd;
+        for (let i = 0; i < 2; i++) ruleEnd = readGroup(text, ruleEnd)?.end ?? ruleEnd;
+      }
+      replace(start, ruleEnd, addPlaceholder({ rule: true }));
+    }
+    else if (command === "!" && math) {
+      // latex.js reads \! as a text-mode symbol inside boxes; KaTeX knows the named form.
+      replace(start, end, "\\negthinspace ");
+    }
+    else if (textCommands.has(command) && math) {
+      // latex.js ends math at a nested $, so turn \text{a $x$ b} into \text{a }x\text{ b}.
+      const group = readGroup(text, end);
+      if (group && /\$|\\\(/.test(group.value)) {
+        const inner = group.value.replace(/\$([^$]*)\$|\\\(([\s\S]*?)\\\)/g, (_, a, b) => "}" + (a ?? b) + "\\" + command + "{");
+        replace(start, group.end, "\\" + command + "{" + replaceBody(inner, preamble, addPlaceholder, expansionBudget, depth + 1, true) + "}");
+      }
+    }
+    else if (command === "toprule" || command === "midrule" || command === "bottomrule") {
       replace(start, readGroup(text, end, "[")?.end ?? end, "\\hline ");
     }
     else if (referenceCommands.has(command) || command === "label" || command === "color") {
@@ -305,6 +454,12 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       for (let option; (option = readGroup(text, argEnd, "["));) argEnd = option.end;
       const argument = readGroup(text, argEnd);
       if (argument) replace(start, argument.end, referenceCommands.has(command) ? "??" : "");
+    }
+    else if (!math && depth < 16 && /^[a-zA-Z]/.test(command ?? "") && /[\]\\]/.test(readGroup(text, end)?.value ?? "")) {
+      // Brackets may only appear after macro expansion, as in \subsection{.. \slide{6-19}}.
+      const group = readGroup(text, end);
+      const inner = replaceBody(group.value, preamble, addPlaceholder, expansionBudget, depth + 1, false);
+      if (inner.includes("]")) replace(start, group.end, "\\" + command + "{" + braceBrackets(inner) + "}");
     }
     else if (formattingCommands.has(command) && !math) {
       let argEnd = readGroup(text, end, "[")?.end ?? end;
@@ -359,6 +514,23 @@ function environmentRanges(text, start, stopAt) {
   return { ranges, end: text.length };
 }
 
+// A command latex.js does not know is dropped everywhere in the body at once, instead of one line per attempt.
+export function dropUnknownMacro(text, error) {
+  const name = /^unknown macro: \\([a-zA-Z@]+)$/.exec(error?.message ?? "")?.[1];
+  const document = findDocumentStart(text);
+  if (!name || !document) return;
+  // A math command used in text, such as \boxed{..}, is wrapped in $..$ where it failed.
+  const at = text.lastIndexOf("\\" + name, error.location?.start?.offset ?? -1);
+  const argument = at >= document.end && readGroup(text, at + name.length + 1);
+  if (argument && error.location.start.offset - at <= 1) {
+    return text.slice(0, at) + "$" + text.slice(at, argument.end) + "$" + text.slice(argument.end);
+  }
+  const pattern = new RegExp("\\\\" + name + "(?![a-zA-Z@])\\*?", "g");
+  const body = text.slice(document.end);
+  if (!pattern.test(body)) return;
+  return text.slice(0, document.end) + body.replace(pattern, "");
+}
+
 export function recoverLiveSource(text, location, addPlaceholder) {
   const document = findDocumentStart(text);
   if (!document || !location?.line) return;
@@ -387,7 +559,31 @@ export function recoverLiveSource(text, location, addPlaceholder) {
   return text.slice(0, start) + preserveLines(original, placeholder) + text.slice(end);
 }
 
-function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
+function renderTable(document, rows, renderCell) {
+  const table = document.createElement("table");
+  table.className = "live-table";
+  if (rows.ruleAbove) table.classList.add("live-rule-above");
+  for (const row of rows) {
+    const tr = table.insertRow();
+    if (row.ruleAbove) tr.classList.add("live-rule-above");
+    if (row.ruleBelow) tr.classList.add("live-rule-below");
+    for (const cell of row.cells) {
+      const td = tr.insertCell();
+      if (cell.span > 1) td.colSpan = cell.span;
+      try {
+        const body = renderCell(cell.source);
+        const paragraph = body.querySelector("p");
+        td.append(...(body.children.length === 1 && paragraph ? paragraph.childNodes : body.childNodes));
+      }
+      catch {
+        td.textContent = cell.source;
+      }
+    }
+  }
+  return table;
+}
+
+export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
   let prefix = "lightjet-placeholder-";
   while (text.includes(prefix)) prefix += "-";
   const placeholders = new Map();
@@ -396,38 +592,55 @@ function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
     placeholders.set(id, value);
     return "\\verb|" + id + "|";
   }
+  function fillPlaceholders(fragment) {
+    for (const node of placeholders.size ? fragment.querySelectorAll("code.tt") : []) {
+      const placeholder = placeholders.get(node.textContent);
+      if (!placeholder) continue;
+      const document = node.ownerDocument;
+      if (placeholder.box) {
+        node.closest(".list.quote")?.classList.add("live-box");
+        node.remove();
+      }
+      else if (placeholder.rule) {
+        const rule = document.createElement("hr");
+        rule.className = "live-rule";
+        const paragraph = node.closest("p");
+        (paragraph?.textContent.trim() === node.textContent ? paragraph : node).replaceWith(rule);
+      }
+      else if (placeholder.verbatim !== undefined) {
+        const pre = document.createElement("pre");
+        pre.className = "live-verbatim";
+        pre.textContent = placeholder.verbatim;
+        node.replaceWith(pre);
+      }
+      else if (placeholder.table) node.replaceWith(renderTable(document, placeholder.table, renderCell));
+      else if (placeholder.figure) {
+        const figure = document.createElement("span");
+        figure.className = "live-figure";
+        figure.textContent = labels.liveTikzFigure;
+        node.replaceWith(figure);
+      }
+      else {
+        node.classList.add("live-omitted");
+        node.textContent = placeholder.snippet;
+      }
+    }
+    return fragment;
+  }
+  function renderCell(source) {
+    const generator = parse("\\documentclass{article}\\begin{document}" + source + "\\end{document}", { generator: new HtmlGenerator({ hyphenate: false }) });
+    const fragment = fillPlaceholders(generator.domFragment());
+    return fragment.querySelector(".body") ?? fragment;
+  }
   let source = prepareLiveSource(text, addPlaceholder);
-  let firstError;
   for (let attempt = 0; ; attempt++) {
     try {
       const generator = parse(source, { generator: new HtmlGenerator({ hyphenate: false }) });
-      const fragment = generator.domFragment();
-      if (placeholders.size) {
-        for (const node of fragment.querySelectorAll("code.tt")) {
-          const placeholder = placeholders.get(node.textContent);
-          if (!placeholder) continue;
-          if (placeholder.box) {
-            node.closest(".list.quote")?.classList.add("live-box");
-            node.remove();
-          }
-          else if (placeholder.figure) {
-            const figure = node.ownerDocument.createElement("span");
-            figure.className = "live-figure";
-            figure.textContent = labels.liveTikzFigure;
-            node.replaceWith(figure);
-          }
-          else {
-            node.classList.add("live-omitted");
-            node.textContent = placeholder.snippet;
-          }
-        }
-      }
-      return { generator, fragment };
+      return { generator, fragment: fillPlaceholders(generator.domFragment()) };
     }
     catch (error) {
-      firstError ??= error;
-      const recovered = attempt < 8 && recoverLiveSource(source, error?.location?.start, addPlaceholder);
-      if (!recovered || recovered === source) throw firstError;
+      const recovered = attempt < 24 && (dropUnknownMacro(source, error) ?? recoverLiveSource(source, error?.location?.start, addPlaceholder));
+      if (!recovered || recovered === source) throw error;
       source = recovered;
     }
   }
@@ -506,6 +719,12 @@ export function createLiveView(section, labels, post) {
       .body { min-width: 0; }
       a { color: var(--accent); }
       .live-box { border-inline-start: 2px solid; padding-inline-start: 0.8em; }
+      .live-verbatim { white-space: pre-wrap; font-size: 0.85em; margin: 0.6em 0; }
+      .live-rule { border: 0; border-top: 1px solid; margin: 0.6em 0; opacity: 0.6; }
+      .live-table { border-collapse: collapse; margin: 0.6em auto; }
+      .live-table td { padding: 0.15em 0.6em; vertical-align: top; }
+      .live-table.live-rule-above, .live-table tr.live-rule-above td { border-top: 1px solid; }
+      .live-table tr.live-rule-below td { border-bottom: 1px solid; }
       .live-figure, .live-omitted {
         display: inline-block;
         border: 1px solid;
