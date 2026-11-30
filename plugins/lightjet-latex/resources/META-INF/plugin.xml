@@ -29,11 +29,8 @@
   </extensions>
 
   <actions>
-    <group id="LightJet.Latex.Toolbar">
-      <action id="LightJet.Latex.Compile" class="com.lightjet.latex.CompileLatexAction" icon="AllIcons.Actions.Execute">
-        <add-to-group group-id="EditorPopupMenu" anchor="last"/>
-      </action>
-      <action id="LightJet.Latex.ShowLog" class="com.lightjet.latex.ShowLatexLogAction" icon="AllIcons.FileTypes.Text"/>
-    </group>
+    <action id="LightJet.Latex.Compile" class="com.lightjet.latex.CompileLatexAction" icon="AllIcons.Actions.Execute">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
   </actions>
 </idea-plugin>

@@ -1,7 +1,5 @@
 package com.lightjet.latex.preview
 
-import com.intellij.openapi.actionSystem.ActionGroup
-import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.service
@@ -40,9 +38,6 @@ internal class LatexSplitEditor(editor: TextEditor, preview: FileEditor) :
   TextEditorWithPreview(editor, preview, LatexBundle.message("preview.editor.name")) {
   override val isShowFloatingToolbar: Boolean get() = false
   override val isShowActionsInTabs: Boolean get() = false
-
-  override fun createRightToolbarActionGroup(): ActionGroup =
-    ActionManager.getInstance().getAction("LightJet.Latex.Toolbar") as ActionGroup
 }
 
 private object LatexPreviewPaneProvider : FileEditorProvider {
@@ -86,7 +81,7 @@ private class LatexPreviewPane(private val project: Project, private val file: V
     val content = when {
       nextMain == null -> JBLabel(LatexBundle.message("preview.no.project"), SwingConstants.CENTER)
       !JBCefApp.isSupported() -> JBLabel(LatexBundle.message("preview.unsupported"), SwingConstants.CENTER)
-      else -> LatexPreviewEditor(project, nextMain).also {
+      else -> LatexPreviewEditor(project, nextMain, file).also {
         Disposer.register(this, it)
         preview = it
       }.component

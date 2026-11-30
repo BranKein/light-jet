@@ -9,19 +9,30 @@ import com.intellij.openapi.diagnostic.debug
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.EditorNotificationPanel
 import com.intellij.ui.JBColor
 import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.ui.jcef.JBCefBrowserBase
 import com.intellij.ui.jcef.JBCefJSQuery
 import com.intellij.ui.jcef.utils.JBCefStreamResourceHandler
+import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
 import com.lightjet.latex.LatexBundle
+import com.lightjet.latex.LatexCompileListener
+import com.lightjet.latex.LatexCompileService
+import com.lightjet.latex.LatexDiagnostics
+import com.lightjet.latex.LatexDiagnosticsListener
+import com.lightjet.latex.LatexProjectsService
 import com.lightjet.latex.LatexResources
 import com.lightjet.latex.LatexSettings
 import com.lightjet.latex.LatexSettingsListener
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.cef.misc.IntRef
 import org.cef.misc.StringRef
 import org.cef.network.CefResponse
@@ -32,9 +43,11 @@ import javax.swing.JPanel
 private val LOG = logger<LatexPreviewEditor>()
 private const val INDEX = "viewer/index.html"
 
-/** The PDF component of a visible preview pane. */
-internal class LatexPreviewEditor(private val project: Project, private val main: Path) : Disposable {
+/** The PDF component of a visible preview pane of [source], which belongs to the LaTeX project of [main]. */
+internal class LatexPreviewEditor(private val project: Project, main: Path, private val source: VirtualFile) : Disposable {
+  private val main: Path = main.toAbsolutePath().normalize()
   private val service = project.service<LatexPreviewService>()
+  private val compiler = project.service<LatexCompileService>()
   private val key = latexPreviewKey(main)
   val component = JPanel(BorderLayout())
   private val banner = EditorNotificationPanel(EditorNotificationPanel.Status.Error).apply { isVisible = false }
@@ -42,6 +55,7 @@ internal class LatexPreviewEditor(private val project: Project, private val main
   val preferredFocusedComponent get() = browser.component
   private val page = LatexPreviewPage()
   private var theme: LatexPreviewTheme? = null
+  private var logsRequested = false
   @Volatile private var disposed = false
 
   init {
@@ -51,7 +65,20 @@ internal class LatexPreviewEditor(private val project: Project, private val main
     ApplicationManager.getApplication().messageBus.connect(this).apply {
       subscribe(LafManagerListener.TOPIC, LafManagerListener { sendTheme() })
       subscribe(EditorColorsManager.TOPIC, EditorColorsListener { sendTheme() })
-      subscribe(LatexSettingsListener.TOPIC, LatexSettingsListener { sendTheme() })
+      subscribe(LatexSettingsListener.TOPIC, LatexSettingsListener {
+        sendTheme()
+        sendCompileState()
+      })
+    }
+    project.messageBus.connect(this).apply {
+      subscribe(LatexCompileListener.TOPIC, object : LatexCompileListener {
+        override fun compilingChanged(main: Path) {
+          if (main == this@LatexPreviewEditor.main) {
+            ApplicationManager.getApplication().invokeLater({ sendCompileState() }, ModalityState.any()) { disposed }
+          }
+        }
+      })
+      subscribe(LatexDiagnosticsListener.TOPIC, LatexDiagnosticsListener { if (it == main) sendLog() })
     }
     service.editorOpened(main, this)
   }
@@ -92,7 +119,13 @@ internal class LatexPreviewEditor(private val project: Project, private val main
       LatexViewerMessage.Ready -> {
         page.ready()
         theme = null
+        execute("setLabels(${latexViewerLabelsJson()})")
         sendTheme()
+        latexZoomJson(settings().previewZoom)?.let { execute("setZoom($it)") }
+        sendCompileState()
+        sendLog()
+        if (logsRequested) execute("showLogs(true)")
+        logsRequested = false
         pdfChanged()
       }
       is LatexViewerMessage.Rendered -> {
@@ -108,7 +141,21 @@ internal class LatexPreviewEditor(private val project: Project, private val main
       }
       is LatexViewerMessage.DoubleClicked -> project.messageBus.syncPublisher(LatexPreviewListener.TOPIC)
         .pdfDoubleClicked(main, message.page, message.x, message.y, message.word)
+      // Like the Compile LaTeX action: save the edited file without a second compile on save.
+      LatexViewerMessage.Recompile -> project.service<LatexProjectsService>()
+        .compileManually(source.toNioPath(), FileDocumentManager.getInstance().getCachedDocument(source), main)
+      LatexViewerMessage.StopCompile -> compiler.cancel(main)
+      LatexViewerMessage.Download -> service.download(main)
+      is LatexViewerMessage.SetCompileOnSave -> updateSettings { it.compileOnSave = message.value }
+      is LatexViewerMessage.SetInvertPages -> updateSettings { it.invertPdfInDarkTheme = message.value }
+      is LatexViewerMessage.OpenSource -> service.openSource(message.file, message.line)
+      is LatexViewerMessage.ZoomChanged -> settings().previewZoom = message.zoom
     }
+  }
+
+  /** Called on the EDT. */
+  fun showLogs() {
+    if (page.isReady) execute("showLogs(true)") else logsRequested = true
   }
 
   /** Called on the EDT when the service has a new PDF version for this project. */
@@ -126,12 +173,41 @@ internal class LatexPreviewEditor(private val project: Project, private val main
 
   private fun currentVersion(): Long = service.pdf(main)?.version ?: 0
 
+  private fun settings(): LatexSettings.SettingsState = service<LatexSettings>().state
+
+  private fun updateSettings(update: (LatexSettings.SettingsState) -> Unit) {
+    update(settings())
+    // Other previews and this one pick the new values up from the listener.
+    ApplicationManager.getApplication().messageBus.syncPublisher(LatexSettingsListener.TOPIC).settingsChanged()
+  }
+
+  private fun sendCompileState() {
+    if (disposed || !page.isReady) return
+    val state = buildJsonObject {
+      put("compiling", compiler.isCompiling(main))
+      put("compileOnSave", settings().compileOnSave)
+    }
+    execute("setCompileState($state)")
+  }
+
+  private fun sendLog() {
+    if (disposed || !page.isReady) return
+    val report = project.service<LatexDiagnostics>().report(main)
+    val raw = compiler.recentLog(main)?.text()
+    if (report == null && raw == null) return
+    val entries = report?.let { latexLogEntries(it.result, it.problems) }.orEmpty()
+    execute("setLog(${latexLogJson(entries, raw.orEmpty())})")
+  }
+
   private fun sendTheme() {
     if (disposed || !page.isReady) return
     val next = LatexPreviewTheme.of(
       dark = !JBColor.isBright(),
-      invertInDarkTheme = service<LatexSettings>().getState().invertPdfInDarkTheme,
+      invertInDarkTheme = settings().invertPdfInDarkTheme,
       background = EditorColorsManager.getInstance().globalScheme.defaultBackground,
+      foreground = UIUtil.getLabelForeground(),
+      accent = JBUI.CurrentTheme.Focus.focusColor(),
+      fontFamily = UIUtil.getLabelFont().family,
     )
     if (next == theme) return
     theme = next

@@ -16,6 +16,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.util.io.BaseDataReader
 import com.intellij.util.io.BaseOutputReader
 import com.intellij.util.messages.Topic
+import com.lightjet.latex.preview.LatexPreviewService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,6 +34,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.TimeSource
 
 internal data class LatexCompileResult(
@@ -43,13 +46,21 @@ internal data class LatexCompileResult(
   val durationMs: Long,
   val version: Long,
   val exitCode: Int,
+  /** Stopped by [LatexCompileService.cancel]. */
+  val cancelled: Boolean = false,
 )
 
-/** Events run off the EDT. A superseded compilation is cancelled without a finish event. */
+/**
+ * Events run off the EDT. A superseded compilation is cancelled without a finish event;
+ * a compilation stopped with [LatexCompileService.cancel] finishes with a cancelled result.
+ */
 internal interface LatexCompileListener {
   fun compileStarted(main: Path) {}
   fun outputLine(main: Path, line: String) {}
   fun compileFinished(result: LatexCompileResult) {}
+
+  /** [LatexCompileService.isCompiling] may have changed for [main]. */
+  fun compilingChanged(main: Path) {}
 
   companion object {
     @Topic.ProjectLevel
@@ -62,7 +73,9 @@ internal interface LatexCompileListener {
 internal class LatexCompileService(private val project: Project, private val scope: CoroutineScope) {
   private class CompileSlot {
     val mutex = Mutex()
+    // Guarded by this.
     var job: Job? = null
+    var stopped: Job? = null
     var version = 0L
   }
 
@@ -83,17 +96,38 @@ internal class LatexCompileService(private val project: Project, private val sco
     val slot = slots.computeIfAbsent(path) { CompileSlot() }
     synchronized(slot) {
       slot.job?.cancel()
-      slot.job = scope.launch(Dispatchers.IO) {
+      val job = scope.launch(Dispatchers.IO) {
         // Cancellation cleanup must finish before a replacement can write to the same output directory.
         slot.mutex.withLock {
-          compileFile(path, ++slot.version)
+          compileFile(path, ++slot.version, slot)
         }
       }
+      slot.job = job
+      job.invokeOnCompletion { compilingChanged(path) }
+    }
+    compilingChanged(path)
+  }
+
+  /** Stops the running or waiting compilation of [main]. A started one finishes with a cancelled result. */
+  fun cancel(main: Path) {
+    val slot = slots[main.toAbsolutePath().normalize()] ?: return
+    synchronized(slot) {
+      val job = slot.job ?: return
+      slot.stopped = job
+      job.cancel()
     }
   }
 
-  private suspend fun compileFile(main: Path, version: Long) {
+  /** Whether a compilation of [main] is running or waiting to start. */
+  fun isCompiling(main: Path): Boolean = slots[main.toAbsolutePath().normalize()]?.let { synchronized(it) { it.job?.isActive } } == true
+
+  private fun compilingChanged(main: Path) {
+    if (!project.isDisposed) project.messageBus.syncPublisher(LatexCompileListener.TOPIC).compilingChanged(main)
+  }
+
+  private suspend fun compileFile(main: Path, version: Long, slot: CompileSlot) {
     currentCoroutineContext().ensureActive()
+    val job = currentCoroutineContext().job
     val publisher = project.messageBus.syncPublisher(LatexCompileListener.TOPIC)
     val started = TimeSource.Monotonic.markNow()
     val projectLog = startLog(main)
@@ -144,14 +178,28 @@ internal class LatexCompileService(private val project: Project, private val sco
     catch (e: IOException) {
       failure(LatexBundle.message("compile.error.preparation", main.fileName, e.localizedMessage.orEmpty()))
     }
+    catch (e: CancellationException) {
+      if (synchronized(slot) { slot.stopped !== job }) throw e
+      LatexCompileResult(main, false, null, null, null, started.elapsedNow().inWholeMilliseconds, version, NOT_STARTED, cancelled = true)
+    }
 
-    currentCoroutineContext().ensureActive()
-    log.finished(result)
-    projectLog.finished(result)
-    publisher.compileFinished(result)
-    val reported = synchronized(problems) { problems.filter { !result.success || !it.isError } }
-    project.service<LatexDiagnostics>().publish(result, reported)
-    if (!result.success) withContext(Dispatchers.UI) { notifyFailure(result) }
+    suspend fun finish() {
+      log.finished(result)
+      projectLog.finished(result)
+      publisher.compileFinished(result)
+      val reported = synchronized(problems) { problems.filter { !result.success || !it.isError } }
+      project.service<LatexDiagnostics>().publish(result, reported)
+      if (!result.success && !result.cancelled) withContext(Dispatchers.UI) { notifyFailure(result) }
+    }
+
+    if (result.cancelled) {
+      // The job is cancelled, so the stopped result is reported regardless.
+      withContext(NonCancellable) { finish() }
+    }
+    else {
+      currentCoroutineContext().ensureActive()
+      finish()
+    }
   }
 
   private suspend fun runCompiler(command: GeneralCommandLine, outputLine: (String) -> Unit): Int {
@@ -191,7 +239,7 @@ internal class LatexCompileService(private val project: Project, private val sco
     NotificationGroupManager.getInstance().getNotificationGroup("LightJet LaTeX")
       .createNotification(LatexBundle.message("notification.title.failure"), result.status(), NotificationType.ERROR)
       .addAction(NotificationAction.createSimpleExpiring(LatexBundle.message("notification.action.open.log")) {
-        openLatexLog(project, result.main)
+        project.service<LatexPreviewService>().showLogs(result.main)
       })
       .notify(project)
   }
@@ -200,9 +248,8 @@ internal class LatexCompileService(private val project: Project, private val sco
 private const val NOT_STARTED = -1
 
 @Nls
-internal fun LatexCompileResult.status(): String = if (success) {
-  LatexBundle.message("compile.status.success", main.fileName, durationMs / 1000.0)
-}
-else {
-  LatexBundle.message("compile.status.failure", main.fileName, exitCode)
+internal fun LatexCompileResult.status(): String = when {
+  success -> LatexBundle.message("compile.status.success", main.fileName, durationMs / 1000.0)
+  cancelled -> LatexBundle.message("compile.status.cancelled", main.fileName)
+  else -> LatexBundle.message("compile.status.failure", main.fileName, exitCode)
 }

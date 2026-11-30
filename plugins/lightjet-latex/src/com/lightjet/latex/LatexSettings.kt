@@ -33,5 +33,7 @@ internal class LatexSettings : SimplePersistentStateComponent<LatexSettings.Sett
     var invertPdfInDarkTheme by property(false)
     var extraArgs by string()
     var mathPreview by property(true)
+    /** The PDF preview zoom: "fit-width", "fit-page" or a scale where 1 is 100%. */
+    var previewZoom by string()
   }
 }
