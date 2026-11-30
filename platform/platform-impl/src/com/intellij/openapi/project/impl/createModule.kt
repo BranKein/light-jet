@@ -55,8 +55,10 @@ internal fun doCreateFakeModuleForDirectoryProjectConfigurators(
   val moduleName = projectVirtualFile.getName().replace(":", "")
 
   var imlPath: String? = null
-  if (projectFile != null) {
-    ProjectStorePathManager.getInstance().getStoreDescriptor(projectFile).dotIdea?.let {
+  // LightJet: also when projectFile is null, so the store dir can live outside the project folder.
+  val storeRoot = projectFile ?: projectVirtualFile.takeIf { it.isInLocalFileSystem }?.toNioPath()
+  if (storeRoot != null) {
+    ProjectStorePathManager.getInstance().getStoreDescriptor(storeRoot).dotIdea?.let {
       imlPath = it.invariantSeparatorsPathString + '/' + moduleName + ModuleFileType.DOT_DEFAULT_EXTENSION
     }
   }

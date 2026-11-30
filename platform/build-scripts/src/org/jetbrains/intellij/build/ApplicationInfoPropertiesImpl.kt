@@ -7,7 +7,6 @@ import org.jdom.Element
 import org.jdom.Namespace
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.intellij.build.impl.BuildUtils
-import org.jetbrains.intellij.build.impl.SnapshotBuildNumber
 import org.jetbrains.intellij.build.impl.logging.reportBuildProblem
 import org.jetbrains.jps.model.JpsProject
 import java.nio.file.Files
@@ -136,10 +135,8 @@ internal class ApplicationInfoPropertiesImpl(
 
 internal fun computeAppInfoXml(appInfo: ApplicationInfoProperties, context: BuildContext): String {
   val appInfoXmlPath = findApplicationInfoInSources(context.project, context.productProperties)
-  val snapshotBuildNumber = SnapshotBuildNumber.VALUE.takeWhile { it != '.' }
-  check("${appInfo.majorVersion}${appInfo.minorVersion}".removePrefix("20").take(snapshotBuildNumber.count()) == snapshotBuildNumber) {
-    "'major=${appInfo.majorVersion}' and 'minor=${appInfo.minorVersion}' attributes of '$appInfoXmlPath' don't match snapshot build number '$snapshotBuildNumber'"
-  }
+  // LightJet: the product version (YYYY.M) is independent of the upstream build number (262.x),
+  // so the upstream check that ties them together is skipped. See docs/lightjet-versioning.md.
 
   val artifactServer = context.proprietaryBuildTools.artifactsServer
   var builtinPluginsRepoUrl = ""

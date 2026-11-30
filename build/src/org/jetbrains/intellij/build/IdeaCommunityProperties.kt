@@ -33,6 +33,9 @@ val MAVEN_ARTIFACTS_ADDITIONAL_MODULES: PersistentList<String> = persistentListO
 // It has its own app name, bundle id and config/system folders, so it runs next to the daily LightJet.
 val LIGHTJET_DEV: Boolean = System.getProperty("lightjet.variant") == "dev"
 
+// LightJet keeps all its data in one home folder. See docs/lightjet-versioning.md.
+val LIGHTJET_HOME: String = if (LIGHTJET_DEV) "~/.lightjet-dev" else "~/.lightjet"
+
 // LightJet: bundled plugins removed from the product, by release. See docs/lightjet-plugin-removal.md.
 private val LIGHTJET_EXCLUDED_PLUGINS: List<String> = listOf(
   // r1: learning, keymaps, optional tools
@@ -212,11 +215,12 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
   override fun createMacCustomizer(projectHome: Path): MacDistributionCustomizer = ideaCommunityMacCustomizer(communityHomeDir)
 
   override fun getSystemSelector(appInfo: ApplicationInfoProperties, buildNumber: String): String {
-    val prefix = if (LIGHTJET_DEV) "LightJetDev" else "IdeaIC"
+    val prefix = if (LIGHTJET_DEV) "LightJetDev" else "LightJet"
     return "$prefix${appInfo.majorVersion}.${appInfo.minorVersionMainPart}"
   }
 
-  override fun getBaseArtifactName(appInfo: ApplicationInfoProperties, buildNumber: String): String = if (LIGHTJET_DEV) "LightJet-Dev-$buildNumber" else "LightJet-$buildNumber"
+  override fun getBaseArtifactName(appInfo: ApplicationInfoProperties, buildNumber: String): String =
+    if (LIGHTJET_DEV) "LightJet-Dev-${appInfo.fullVersion}" else "LightJet-${appInfo.fullVersion}"
 
   override fun getOutputDirectoryName(appInfo: ApplicationInfoProperties): String = "idea-ce"
 }
@@ -309,7 +313,16 @@ inline fun ideaCommunityMacCustomizer(
   urlSchemes = listOf("idea")
   associateIpr = true
   fileAssociations = FileAssociation.from("java", "groovy", "kt", "kts")
-  bundleIdentifier = if (LIGHTJET_DEV) "com.lightjet.dev" else "com.jetbrains.intellij.ce"
+  bundleIdentifier = if (LIGHTJET_DEV) "com.lightjet.dev" else "com.lightjet.app"
+  customIdeaProperties {
+    mapOf(
+      "idea.config.path" to "$LIGHTJET_HOME/config",
+      "idea.plugins.path" to "$LIGHTJET_HOME/plugins",
+      "idea.system.path" to "$LIGHTJET_HOME/system",
+      "idea.log.path" to "$LIGHTJET_HOME/logs",
+      "lightjet.project.config.path" to "$LIGHTJET_HOME/projects",
+    )
+  }
 
   rootDirectoryName { _, _ -> if (LIGHTJET_DEV) "LightJet Dev.app" else "LightJet.app" }
 

@@ -27,10 +27,26 @@ import org.jdom.Element
 import org.jetbrains.annotations.VisibleForTesting
 import org.jetbrains.jps.util.JpsPathUtil
 import java.nio.file.AccessDeniedException
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 
 private val EP_NAME: ExtensionPointName<ProjectStorePathCustomizer> = ExtensionPointName("com.intellij.projectStorePathCustomizer")
+/**
+ * LightJet keeps per-project settings in `<lightjet.project.config.path>/<folder name>-<hash>/.idea`
+ * instead of `<project>/.idea` (see docs/lightjet-versioning.md). Returns null when the property is not set.
+ */
+internal fun lightJetStoreDirectory(projectDir: Path): Path? {
+  val configured = System.getProperty("lightjet.project.config.path")?.takeIf { it.isNotBlank() } ?: return null
+  if (projectDir.fileSystem != FileSystems.getDefault()) return null
+  val root = Path.of(if (configured == "~" || configured.startsWith("~/")) System.getProperty("user.home") + configured.substring(1) else configured)
+  val absolute = projectDir.toAbsolutePath().normalize()
+  val hash = MessageDigest.getInstance("SHA-256").digest(absolute.toString().toByteArray()).joinToString("") { "%02x".format(it) }.take(8)
+  val name = absolute.fileName?.toString() ?: "root"
+  return root.resolve("$name-$hash").resolve(Project.DIRECTORY_STORE_FOLDER)
+}
+
 private val DEPRECATED_PROJECT_FILE_STORAGE_ANNOTATION = FileStorageAnnotation(StoragePathMacros.PROJECT_FILE, true)
 
 /**
@@ -89,7 +105,11 @@ internal class NestedProjectStorePathManager : ProjectStorePathManager {
   }
 
   override fun getStoreDirectory(projectRoot: VirtualFile): VirtualFile? {
-    return if (projectRoot.isDirectory) projectRoot.findChild(Project.DIRECTORY_STORE_FOLDER) else null
+    if (!projectRoot.isDirectory) return null
+    if (projectRoot.isInLocalFileSystem) {
+      lightJetStoreDirectory(projectRoot.toNioPath())?.let { return LocalFileSystem.getInstance().findFileByNioFile(it) }
+    }
+    return projectRoot.findChild(Project.DIRECTORY_STORE_FOLDER)
   }
 }
 
@@ -100,7 +120,7 @@ private class DotIdeaProjectStoreDescriptor(
   private var lastSavedProjectName: String? = null
 
 
-  override val dotIdea: Path = projectIdentityFile.resolve(Project.DIRECTORY_STORE_FOLDER)
+  override val dotIdea: Path = lightJetStoreDirectory(projectIdentityFile) ?: projectIdentityFile.resolve(Project.DIRECTORY_STORE_FOLDER)
 
   override fun getJpsBridgeAwareStorageSpec(filePath: String, project: Project): Storage {
     return doGetJpsBridgeAwareStorageSpec(filePath, project)
