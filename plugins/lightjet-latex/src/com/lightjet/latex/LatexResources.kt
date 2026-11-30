@@ -32,6 +32,7 @@ internal class LatexResources(private val browser: JBCefBrowser) : JBCefLocalReq
         "css" -> "text/css"
         "woff2" -> "font/woff2"
         "json" -> "application/json"
+        "bcmap" -> "application/octet-stream"
         else -> return null
       }
       return LatexResources::class.java.getResourceAsStream("/$path")?.let {

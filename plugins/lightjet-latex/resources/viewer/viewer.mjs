@@ -10,6 +10,9 @@ import {
   visibleRange,
 } from "./geometry.mjs";
 
+// CID fonts without a ToUnicode map (e.g. Hangul from XeTeX) need the Adobe CMaps to load.
+const CMAP_URL = new URL("./pdfjs/cmaps/", import.meta.url).href;
+
 const root = document.documentElement;
 const viewer = document.querySelector("#viewer");
 const pageGap = parseFloat(getComputedStyle(root).getPropertyValue("--page-gap"));
@@ -84,7 +87,7 @@ class DocumentLayer {
       }
     }, { signal: this.controller.signal });
     this.pdfWorker = new PDFWorker({ port: this.worker });
-    this.loading = getDocument({ url, worker: this.pdfWorker, isEvalSupported: false });
+    this.loading = getDocument({ url, worker: this.pdfWorker, isEvalSupported: false, cMapUrl: CMAP_URL, cMapPacked: true });
     this.loading.onPassword = () => failSwap(this, new Error("The PDF requires a password."));
 
     const pdf = await this.loading.promise;

@@ -1,6 +1,6 @@
 # LightJet PDF viewer
 
-The viewer uses the core modules from `pdfjs-dist@4.10.38` under the included Apache 2.0 license.
+The viewer uses the core modules from `pdfjs-dist@4.10.38` under the included Apache 2.0 license, plus its `cmaps/` folder (`pdfjs/cmaps/`), which CID fonts without a ToUnicode map, such as Hangul from XeTeX, need.
 
 ## JavaScript API
 
