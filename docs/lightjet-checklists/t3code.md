@@ -1,7 +1,7 @@
 # LightJet Dev + T3 Code 사용자 확인
 
 설치된 앱: **/Applications/LightJet Dev.app** (개발용, 커밋 `git log -1` 기준 최신). 평소 쓰는 LightJet.app은 그대로 둡니다.
-Dev는 설정·캐시·로그 폴더가 따로라서(`LightJetDev2026.2`), 처음 열면 새 설치처럼 보입니다.
+Dev는 데이터 폴더가 따로라서(`~/.lightjet-dev`), 처음 열면 새 설치처럼 보입니다.
 테스트 프로젝트: 평소 쓰는 프로젝트(예: yometeku). T3 Code 데스크톱 앱을 켜 둔 상태에서 확인합니다 ("T3 앱 없이 쓰기" 칸만 예외).
 
 ## 먼저
@@ -21,7 +21,7 @@ Dev는 설정·캐시·로그 폴더가 따로라서(`LightJetDev2026.2`), 처�
 ## 새 아이콘과 스플래시
 
 - [ ] Dock과 Finder의 LightJet Dev 아이콘이 분홍·보라 그라데이션 테두리, 검은 사각형, 흰 LJ와 밑줄, 위를 향한 로켓으로 보입니다. (평소 LightJet.app 아이콘은 아직 예전 그대로입니다)
-- [ ] Dev를 켤 때 흰 바탕 스플래시에 새 아이콘, 큰 "LightJet" 글자, "Version 2026.2", 아래쪽 "A light editor built on the IntelliJ Platform"이 보입니다.
+- [ ] Dev를 켤 때 흰 바탕 스플래시에 새 아이콘, 큰 "LightJet" 글자, "Version 2026.11", 아래쪽 "A light editor built on the IntelliJ Platform"이 보입니다.
 - [ ] About 창과 Welcome 화면의 아이콘도 새 아이콘입니다.
 - [ ] 아이콘이 예전 것으로 보이면 Dock에서 Dev를 뺐다가 다시 넣어 보고, 그래도 예전 것이면 알려 주세요 (macOS 아이콘 캐시 때문일 수 있습니다).
 

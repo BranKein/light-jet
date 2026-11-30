@@ -1,59 +1,61 @@
-# LightJet T3 Code 패널 플러그인 계획
+# LightJet T3 Code 플러그인
 
-상태: 초안 (2026-11-29). 기준 태그 `lightjet-r8`.
+상태: **마무리 (2026-11-30, `lightjet/2026.11`에 포함).** 큰 기능 개발은 여기서 멈춥니다. 앞으로는 버그 수정이나 T3 업데이트에 맞추는 일만 합니다.
+처음 계획은 `lightjet-r8`에서 시작했고, 기능은 `lightjet-r9`와 `lightjet/2026.11` 사이에 들어갔습니다.
+모듈: `plugins/lightjet-t3code/` (`com.lightjet.t3code`). 번들 목록은 `IdeaCommunityProperties.kt`의 `bundledPluginModules`입니다.
+사용자 체크리스트: `docs/lightjet-checklists/t3code.md`.
 
-## 목표
+## 만든 것
 
-LightJet 안에 "T3 Code" 도구 창을 두고, 그 안에 T3 Code 화면을 띄워 현재 프로젝트의 스레드를 보고 쓰게 합니다.
-첨부 계획의 "2-2. 에이전트 패널: T3 Code JCEF 임베드"를 구체화한 것입니다.
+| 기능 | 내용 |
+| --- | --- |
+| T3 Code 도구 창 | 왼쪽 막대에서 Project 바로 아래에 있습니다. 웹 화면이 아니라 Swing으로 만든 **스레드 목록**입니다. 목록은 `t3 thread list --json --project <경로>`로 10초마다 새로 읽습니다. 상태 아이콘, 고정(pin) 스레드, 맨 아래로 접히는 Settled 줄, 하위 폴더 프로젝트별 머리줄이 있습니다. 프로젝트를 처음 열 때 한 번 열린 채로 시작합니다. |
+| 툴바 | **+ (New Thread)**와 **⋮**(Reload, Open T3 Code, T3 Settings, Pair again)가 있습니다. |
+| 스레드 메뉴 | New thread, Pin, Settle, Rename, Regenerate title, Mark unread, Copy ID/link, Archive, Delete가 있습니다. 서버 RPC(`T3Commands`)를 씁니다. 동작마다 짧게 쓰는 로컬 WebSocket을 열고, `t3 auth session issue --ttl 12h`로 받은 세션은 메모리에만 둡니다. 실패하면 오른쪽 아래 알림으로 이유를 보여 줍니다. |
+| 스레드 에디터 탭 | `T3ThreadEditor`는 스레드 하나를 에디터 탭 하나에 JCEF로 엽니다. 탭 이름은 스레드 제목을 따라가고, 이미 열린 스레드는 그 탭으로 갑니다. T3 사이드바와 머리줄은 숨기고, 색은 IDE 테마에 맞춥니다(`T3PageStyle`). 양옆에는 24px 여백을 둡니다. T3 화면의 터미널 버튼은 LightJet Terminal 도구 창을 엽니다. 마이크도 허용합니다. |
+| 새 스레드 | 프로젝트를 고르는 창 없이 이 프로젝트의 새 스레드를 엽니다. 스레드가 하나도 없는 프로젝트는 `t3 project add`로 등록한 뒤, 서버에서 기본 모델을 찾아 첫 스레드를 만듭니다. |
+| 에디터 연동 | 대화 속 파일 링크를 클릭하면 LightJet 에디터에서 그 파일(과 그 줄)이 열립니다. **Add to T3 Code**(Cmd+Opt+K, 에디터·Project 뷰·탭 오른쪽 클릭 메뉴)는 마지막으로 본 스레드 탭 입력창에 `[파일](경로#L시작-끝)` 멘션을 넣습니다. |
+| 페어링 | 세션이 없거나 만료되면 `t3 pair --ttl 5m`의 URL을 잠깐 열어 자동으로 페어링한 뒤 원래 스레드로 돌아갑니다. 토큰은 로그에 남기지 않습니다. |
+| 앱 없이 쓰기 | 서버를 찾지 못하면 `t3 serve --no-browser`를 직접 띄웁니다(`T3ServeProcess`, 설정에서 끌 수 있음). Open T3 Code, 서비스 설치, IDE 종료 때는 이 서버를 먼저 내립니다. |
+| 설정 화면 | Settings > Tools > T3 Code: 서버 자동 시작 체크박스, 백그라운드 서비스 상태, 서비스 설치/삭제 버튼이 있습니다. |
+| 복구 | 강제 종료 뒤 T3 IndexedDB가 막혀 화면이 뜨지 않으면, 한 번 비우고 다시 불러옵니다(`T3CodeBrowser`). |
 
-## 코드로 확인한 사실
+## 파일 지도
 
-| 항목 | 확인한 내용 | 판단 |
-| --- | --- | --- |
-| JCEF | LightJet 앱에 `plugins/jcef-plugin/jcef/Frameworks/Chromium Embedded Framework.framework`가 들어 있습니다. API는 `platform/ui.jcef`(`JBCefBrowser`)이고, Markdown 미리보기가 `com.intellij.modules.jcef` 의존성으로 같은 방식을 씁니다 (`plugins/markdown/jcef/resources/intellij.markdown.jcef.xml`). | 가능 |
-| T3 서버 | T3 Code 데스크톱 앱이 로컬 서버 하나를 띄워 둡니다. 주소는 `~/.t3/userdata/server-runtime.json`의 `host`, `port`, `pid`에 있습니다 (지금 `127.0.0.1:3773`). `/`는 웹 화면 HTML(200)을 주고, API는 인증 없이 401입니다. | 가능. 프로젝트마다 서버를 새로 띄울 필요가 없습니다. |
-| 인증 | `t3 pair --ttl 5m --label LightJet`이 한 번 쓰는 페어링 URL을 출력합니다 (`Pairing URL: …`). 이 URL을 JCEF에서 한 번 열면 세션이 생깁니다. JCEF는 쿠키와 저장소를 IDE system 폴더의 캐시에 계속 보관합니다. | 가능. 세션이 재시작 뒤에도 남는지는 스파이크에서 확인합니다. |
-| CLI | `~/.t3/bin/t3`: `app <path>`(데스크톱 앱에서 프로젝트 열기), `project add/remove/rename`, `thread list/start/send/show --json`. `thread list --json`은 약 0.5초 걸리고 `threadId`, `status`, `title`, `link`를 줍니다. | 화면 없이 할 일(선택 영역 보내기, 상태 표시)에 쓸 수 있습니다. |
-| 파일 반영 | 에이전트가 고친 파일은 IDE 파일 감시(fsnotifier)가 잡습니다. | 대부분 자동입니다. 패널에서 포커스가 나갈 때 비동기 새로고침만 더합니다. |
-| 번들 방법 | 새 플러그인 모듈을 `IdeaCommunityProperties.kt`의 `bundledPluginModules`에 더합니다. | 지금까지 쓴 방식 그대로입니다. |
-| 백그라운드 서비스 | `t3 service install`은 launchd plist(RunAtLoad, KeepAlive)를 만들어 로그인할 때 `t3 serve`를 띄웁니다. 이 headless 서버는 `server-runtime.json`에 `host` 없이 `origin`만 씁니다(데스크톱 앱은 `host`를 씁니다). `t3 service status`는 `  Status: installed · t3@…`처럼 들여쓴 줄을 출력합니다. | `T3Server.discover()`는 `origin`으로도 주소를 찾고, 상태 줄은 trim해서 읽습니다. 서비스를 설치하거나 지우면 T3 데스크톱 서버가 바뀌므로, T3 안에서 돌고 있는 에이전트 세션은 직접 설치/삭제하지 않습니다. |
+| 파일 | 역할 |
+| --- | --- |
+| `T3Server.kt` | `~/.t3/userdata/server-runtime.json`으로 서버를 찾고(`host` 또는 `origin`), 인증을 확인하고, 서비스가 설치됐는지 봅니다. |
+| `T3Cli.kt` | `t3` CLI 호출: `app`, `project add`, `pair`, `thread list`, `service`. |
+| `T3Commands.kt` | 서버 WebSocket RPC: 스레드 메뉴 동작과 첫 스레드 만들기. |
+| `T3ServeProcess.kt` | LightJet이 직접 띄운 headless 서버를 관리합니다. |
+| `T3CodePanel.kt`, `T3CodeToolWindowFactory.kt`, `T3CodeToolWindowPlacement.kt` | 도구 창과 스레드 목록, 처음 위치를 맡습니다. |
+| `T3ThreadEditor.kt`, `T3CodeBrowser.kt`, `T3PageStyle.kt` | 스레드 탭, JCEF 브라우저, 페이지 CSS/JS를 맡습니다. |
+| `T3CodeEditorIntegration.kt` | 파일 링크와 Add to T3 Code를 맡습니다. |
+| `T3CodeSettings.kt`, `T3CodeConfigurable.kt` | 설정 값과 설정 화면입니다. |
 
-## 아직 모르는 것 (스파이크에서 확인)
+## 확인한 사실과 결정
 
-- 웹 화면에서 특정 프로젝트나 스레드로 바로 가는 URL. 스레드 `link`는 `https://app.t3.codes/threads/<환경 id>/<스레드 id>` 모양이라, 로컬에서는 `http://127.0.0.1:3773/threads/…`일 가능성이 큽니다.
-- JCEF(오프스크린 렌더링) 안에서 한글 입력기가 잘 되는지. 가장 큰 위험입니다.
-- 데스크톱 앱 전용 기능(파일 끌어다 놓기, 알림, 미리보기 창)이 웹 화면에서 빠지는 정도.
-- 패널을 열었을 때 늘어나는 메모리. Chromium 프로세스 때문에 200–400MB 정도로 예상합니다.
-- 브라우저가 IDE 단축키(Cmd+K, Cmd+Shift+A 등)를 가로채는지.
+| 항목 | 내용 |
+| --- | --- |
+| JCEF 모드 | 레지스트리 `ide.browser.jcef.out-of-process.enabled=false`(`platform/util/resources/misc/registry.properties`). 프로세스 밖 모드는 오프스크린 렌더링을 강제해서, 한글 입력, 커서, 팝업이 깨졌습니다. 그래서 프로세스 안에서 실제 화면에 그리는 view(`setOffScreenRendering(false)`)를 씁니다. |
+| 서버 주소 | 데스크톱 앱은 `server-runtime.json`에 `host`/`port`를 씁니다. headless 서버(`t3 serve`, 서비스)는 `origin`만 씁니다. 둘 다 읽어야 합니다. |
+| 백그라운드 서비스 | `t3 service install`은 launchd plist(RunAtLoad, KeepAlive)를 만듭니다. 서비스가 도는 동안에는 T3 데스크톱 앱이 열리지 않습니다. `t3 service status`의 `  Status: …` 줄은 들여쓰기가 있어서 trim해서 읽습니다. 설치와 삭제는 몇 분 걸릴 수 있어서 `boot-service.log`를 보며 기다립니다. |
+| 세션 안전 | 서비스를 설치하거나 지우면 T3 서버가 바뀝니다. 그래서 **T3 안에서 도는 에이전트 세션은 서비스를 직접 설치하거나 지우지 않습니다.** 시험은 `t3 serve --base-dir <임시 폴더> --port 3999` 같은 따로 띄운 서버로 합니다. |
+| 웹 주소 | T3 웹 화면의 경로는 `/projects/…`, `/threads/<환경 id>/<스레드 id>`, `/settings/…`, `/pair`뿐입니다. |
+| 파일 반영 | 에이전트가 고친 파일은 IDE 파일 감시가 잡아서 따로 할 일이 없습니다. |
 
-## 구현 단계
+## 하지 않은 것
 
-0. **스파이크 (관문).** 임시 도구 창에서 `JBCefBrowser`로 `http://127.0.0.1:3773`을 엽니다. 페어링, 한글 입력, WebSocket, 재시작 뒤 세션 유지, 메모리를 확인합니다. 한글 입력이 안 되면 여기서 멈추고 대안을 정합니다.
-1. **모듈 뼈대.** `plugins/lightjet-t3code/`에 `.iml`, `plugin.xml`, 문자열 `.properties`를 만듭니다. `com.intellij.modules.jcef`와 `intellij.platform.ui.jcef`에 의존합니다. `./build/jpsModelToBazel.cmd`로 BUILD 파일을 만들고 번들 목록에 넣습니다.
-2. **서버 찾기.** `T3CODE_HOME`(없으면 `~/.t3`)의 `userdata/server-runtime.json`을 읽고, pid가 살아 있는지와 `/` 응답을 봅니다. 상태는 "설치 안 됨", "실행 안 됨", "준비됨" 세 가지이고, 실행 안 됨이면 "T3 Code 열기" 버튼을 보여 줍니다.
-3. **페어링.** 인증이 안 된 상태면 `t3 pair`를 실행해 페어링 URL을 읽고 그 URL을 엽니다. 토큰은 로그에 남기지 않습니다.
-4. **도구 창.** 오른쪽에 둡니다. 처음 열 때만 브라우저를 만들고, 프로젝트를 닫으면 정리합니다. 패널을 열지 않으면 Chromium이 뜨지 않게 해서 가벼움을 유지합니다.
-5. **프로젝트 연결.** 현재 프로젝트가 T3에 없으면 `t3 project add <경로>`로 추가하고, 그 프로젝트 화면으로 이동합니다.
-6. **동기화.** 패널에서 포커스가 나갈 때 VFS를 비동기로 새로고침합니다. (선택) 패널 안 파일 경로 링크를 가로채서 에디터에서 엽니다.
-7. **(선택) 에디터 연동.** "선택 영역을 T3 스레드로 보내기" 같은 동작을 `t3 thread start/send`로 만듭니다.
-8. **확인.** 빌드, 설치, 빠른 실행 확인을 한 뒤 사용자 체크리스트(`docs/lightjet-checklists/t3code.md`)를 만듭니다.
+- **디바이스 화면을 에디터 탭으로.** T3에는 디바이스 화면만 여는 주소가 없고, 같은 디바이스를 두 화면에서 열면 한쪽이 막힙니다. 그래서 탭 안의 T3 디바이스 패널과 그 패널의 "메인 화면에서 열기"로 대신합니다. 다시 하려면 `/api/device-hub/vendor/serve-sim`, `serve-emu`를 직접 여는 방법부터 시험합니다.
+- **네이티브 대화 화면.** 대화는 T3 웹 화면을 그대로 씁니다. LightJet이 직접 그리는 것은 스레드 목록뿐입니다.
+- 메모리 사용량은 따로 재지 않았습니다(예상: 스레드 탭이 열려 있을 때 200–400MB).
 
-## 대안 (스파이크가 실패하면)
+## 다시 손볼 때
 
-- **네이티브 패널.** `t3 thread list/show/send --json`이나 서버 HTTP API로 Swing 화면을 직접 만듭니다. 한글 입력과 메모리 문제는 없지만, 대화 표시와 승인 처리를 다 만들어야 해서 일이 몇 배 큽니다.
-- **외부 창 연동만.** 패널 없이 "T3 Code에서 이 프로젝트 열기"(`t3 app <경로>`)와 상태 표시줄의 스레드 상태만 넣습니다. 가장 가볍고 하루 안에 끝납니다.
-
-## 다음 단계: 디바이스 화면을 에디터 탭으로
-
-T3 Code 웹 화면에서 확인한 내용:
-- 디바이스 화면(시뮬레이터, 에뮬레이터)은 T3 오른쪽 패널 안의 웹 화면 요소(`DevicePanel`)입니다. 데스크톱 앱만의 기능이 아니라서 LightJet 패널 안에서도 보입니다.
-- 화면 데이터와 조작은 T3 서버의 `/api/device-hub`를 거칩니다 (`/api/device-hub/vendor/serve-sim`, `serve-emu`). 웹 화면과 같은 인증을 씁니다.
-- 디바이스 화면만 따로 여는 주소는 없습니다. 웹 화면의 주소는 `/projects/…`, `/threads/…`, `/settings/…`, `/pair`뿐입니다.
-
-할 일:
-1. **탭 껍데기.** `LightVirtualFile` + `FileEditorProvider`로 "Device" 에디터 탭을 만들고, 탭 안에 JCEF 브라우저를 하나 더 둡니다. 탭을 닫으면 브라우저도 정리합니다.
-2. **화면 내용.** 먼저 시험해서 정합니다.
-   - (가) `serve-sim`/`serve-emu` 자체 화면을 device-hub 경로로 바로 엽니다. 되면 가장 깔끔합니다.
-   - (나) 안 되면 T3 웹 화면에서 같은 스레드를 열고, 스크립트로 디바이스 패널만 크게 보이게 합니다. T3 업데이트에 약합니다.
-3. **조작 주인.** 같은 디바이스를 두 화면에서 열면 T3가 "다른 사용자가 조작 중"으로 막습니다. 탭을 여는 동안에는 패널 쪽 디바이스 화면을 닫습니다.
+- T3를 업데이트한 뒤 깨지기 쉬운 곳:
+  - `T3PageStyle`의 CSS 선택자와 변수(`--app-theme-*`, `[data-sidebar-control]` 등)
+  - `server-runtime.json`의 필드
+  - `t3 thread list --json`의 필드
+  - RPC 메시지 형식(`T3Commands`)
+- 고친 뒤에는 Dev 빌드를 설치하고, 체크리스트에서 해당 칸만 사용자에게 확인받습니다. 빌드와 설치 방법은 `docs/lightjet-build-and-install.md`에 있습니다.
+- 사용자에게 보이는 문자열은 `resources/messages/T3CodeBundle.properties`에 둡니다.
