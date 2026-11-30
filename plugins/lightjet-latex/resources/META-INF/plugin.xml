@@ -1,0 +1,43 @@
+<idea-plugin>
+  <id>com.lightjet.latex</id>
+  <name>LaTeX</name>
+  <vendor>LightJet</vendor>
+  <resource-bundle>messages.LatexBundle</resource-bundle>
+
+  <dependencies>
+    <plugin id="com.intellij.modules.platform"/>
+    <plugin id="com.intellij.modules.jcef"/>
+    <module name="intellij.libraries.jcef"/>
+    <module name="intellij.platform.ui.jcef"/>
+  </dependencies>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationConfigurable parentId="tools" id="lightjet.latex"
+                             instance="com.lightjet.latex.LatexConfigurable"
+                             bundle="messages.LatexBundle" key="settings.display.name"/>
+    <projectConfigurable parentId="lightjet.latex" id="lightjet.latex.projects"
+                         instance="com.lightjet.latex.LatexProjectsConfigurable"
+                         bundle="messages.LatexBundle" key="projects.title"/>
+    <fileEditorProvider implementation="com.lightjet.latex.preview.LatexSplitEditorProvider"/>
+    <postStartupActivity implementation="com.lightjet.latex.LatexProjectsStartup"/>
+    <editorFactoryListener implementation="com.lightjet.latex.math.LatexMathEditorListener"/>
+    <editorFactoryDocumentListener implementation="com.lightjet.latex.LatexLiveRenderingListener"/>
+    <editorFactoryMouseListener implementation="com.lightjet.latex.preview.LatexSynctexMouseListener"/>
+    <editorActionHandler action="EditorEscape"
+                         implementationClass="com.lightjet.latex.math.LatexMathEscapeHandler"
+                         order="first"/>
+    <notificationGroup id="LightJet LaTeX" displayType="BALLOON"
+                       bundle="messages.LatexBundle" key="notification.group.latex"/>
+  </extensions>
+
+  <projectListeners>
+    <listener class="com.lightjet.latex.preview.LatexSynctexPreviewListener"
+              topic="com.lightjet.latex.preview.LatexPreviewListener"/>
+  </projectListeners>
+
+  <actions>
+    <action id="LightJet.Latex.Compile" class="com.lightjet.latex.CompileLatexAction" icon="AllIcons.Actions.Execute">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+  </actions>
+</idea-plugin>
