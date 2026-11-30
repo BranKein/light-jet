@@ -4,6 +4,8 @@ import {
   canvasDimensions,
   capturePosition,
   clientPointToPdf,
+  currentPageIndex,
+  fitPageScale,
   fitWidthScale,
   pdfBoxToPage,
   pdfPointToClient,
@@ -46,6 +48,12 @@ test("fit width works for both enlargement and reduction", () => {
   assert.equal(fitWidthScale(0, 600), 1 / 600);
 });
 
+test("fit page uses the tighter of width and height", () => {
+  assert.equal(fitPageScale(900, 400, 600, 800), 0.5);
+  assert.equal(fitPageScale(300, 4000, 600, 800), 0.5);
+  assert.equal(fitPageScale(0, 0, 600, 800), 1 / 800);
+});
+
 const pages = [{ top: 12, height: 100 }, { top: 124, height: 200 }, { top: 336, height: 100 }];
 
 test("capture the page and fraction and restore them with new page heights", () => {
@@ -77,4 +85,13 @@ test("cap device pixels, including extreme aspect ratios and per-axis limits", (
   assert.deepEqual(canvasDimensions(20_000, 400, 2, 4_000_000, 8192), { width: 8192, height: 163 });
   assert.deepEqual(canvasDimensions(1, 100_000, 2, 100, 8192), { width: 1, height: 100 });
   assert.deepEqual(canvasDimensions(100_000, 1, 2, 100, 8192), { width: 100, height: 1 });
+});
+
+test("the current page is the one with the most visible height, the first on a tie", () => {
+  assert.equal(currentPageIndex(pages, 0, 100), 0);
+  assert.equal(currentPageIndex(pages, 80, 100), 1);
+  assert.equal(currentPageIndex(pages, 112, 500), 1);
+  assert.equal(currentPageIndex([{ top: 12, height: 50 }, { top: 74, height: 50 }], 0, 400), 0);
+  assert.equal(currentPageIndex(pages, 330, 200), 2);
+  assert.equal(currentPageIndex(pages, 2000, 100), 2);
 });
