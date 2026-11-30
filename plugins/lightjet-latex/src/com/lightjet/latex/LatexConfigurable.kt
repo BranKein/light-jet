@@ -1,5 +1,6 @@
 package com.lightjet.latex
 
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.UI
 import com.intellij.openapi.application.asContextElement
@@ -85,7 +86,10 @@ internal class LatexConfigurable : BoundConfigurable(LatexBundle.message("settin
         checkBox(LatexBundle.message("settings.live.rendering")).bindSelected(settings::liveRendering)
       }
       row {
-        checkBox(LatexBundle.message("settings.invert.pdf")).bindSelected(settings::invertPdfInDarkTheme)
+        checkBox(LatexBundle.message("settings.invert.pdf")).bindSelected({ settings.invertPdfInDarkTheme }, { invert ->
+          settings.invertPdfInDarkTheme = invert
+          ApplicationManager.getApplication().messageBus.syncPublisher(LatexSettingsListener.TOPIC).settingsChanged()
+        })
       }
       row {
         checkBox(LatexBundle.message("settings.math.preview")).bindSelected({ settings.mathPreview }, { enabled ->

@@ -18,6 +18,7 @@
     <projectConfigurable parentId="lightjet.latex" id="lightjet.latex.projects"
                          instance="com.lightjet.latex.LatexProjectsConfigurable"
                          bundle="messages.LatexBundle" key="projects.title"/>
+    <fileEditorProvider implementation="com.lightjet.latex.preview.LatexPreviewEditorProvider"/>
     <postStartupActivity implementation="com.lightjet.latex.LatexProjectsStartup"/>
     <editorFactoryListener implementation="com.lightjet.latex.math.LatexMathEditorListener"/>
     <editorActionHandler action="EditorEscape"
@@ -35,5 +36,11 @@
         <add-to-group group-id="EditorPopupMenu" anchor="last"/>
       </action>
     </group>
+    <action id="LightJet.Latex.OpenPreview" class="com.lightjet.latex.preview.OpenLatexPreviewAction" icon="AllIcons.Actions.Preview">
+      <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="LightJet.Latex.Compile"/>
+    </action>
+    <action id="LightJet.Latex.OpenPreviewToSide" class="com.lightjet.latex.preview.OpenLatexPreviewToSideAction">
+      <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="LightJet.Latex.OpenPreview"/>
+    </action>
   </actions>
 </idea-plugin>
