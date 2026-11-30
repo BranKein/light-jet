@@ -65,6 +65,22 @@ class LatexLiveRenderingTest {
   }
 
   @Test
+  fun `maps each inlined line to its file and line`() {
+    val chapter = root.resolve("chapter.tex")
+    val source = inlineLatexSource(main, mapOf(
+      main to "a\n  \\input{chapter}\nb [\\input{chapter}]\nc",
+      chapter to "x\ny",
+    )::get)!!
+    assertEquals("a\n  x\ny\nb [x\ny]\nc", source.text)
+    val expected = listOf(main to 1, chapter to 1, chapter to 2, main to 3, chapter to 2, main to 4)
+    assertEquals(expected.map { (file, line) -> LatexSourceLine(file, line) }, (1..6).map { source.origin(it) })
+    assertEquals(4, source.lineOf(main, 3))
+    assertEquals(1, source.lineOf(main, 2))
+    assertEquals(3, source.lineOf(chapter, 2))
+    assertNull(source.lineOf(root.resolve("other.tex"), 1))
+  }
+
+  @Test
   fun `returns null when the main cannot be read`() {
     assertNull(inline())
   }

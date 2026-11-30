@@ -625,6 +625,7 @@ function showView(view) {
   const outgoing = currentView === "logs" ? logsSection : currentView === "live" ? liveSection : viewer;
   const restoreFocus = outgoing.contains(focused) || focused === (currentView === "pdf" ? controls.logs : controls.back);
   currentView = view;
+  post({ type: "viewChanged", view });
   closeMenu(false);
   root.toggleAttribute("data-alternate-view", view !== "pdf");
   logsSection.hidden = view !== "logs";
@@ -775,6 +776,6 @@ updateDocumentControls();
 
 window.lightjetViewer = {
   show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs, showLive, setLiveAvailable,
-  setLiveSource: liveView.setSource,
+  setLiveSource: liveView.setSource, scrollLiveTo: liveView.scrollToLine,
 };
 post({ type: "ready" });

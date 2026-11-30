@@ -733,11 +733,59 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
   return parts.length ? parts.join("") + text.slice(cursor) : text;
 }
 
+// Lines where text may not go: math, tables, figures and verbatim, and lists before their first \item.
+const unmarkedEnvironments = new Set([
+  ...displayEnvironments, ...tableEnvironments, ...figureEnvironments, ...opaqueEnvironments,
+  "array", "eqnarray", "math", "displaymath", "tabbing", "picture",
+]);
+const lineToken = /%[^\r\n]*|\\verb\*?([^a-zA-Z@\s]).*?\1|\\(begin|end)\s*\{([^}]*)\}|\\(item)(?![a-zA-Z@])|\\[()[\]]|\\[a-zA-Z@]+|\\.|\$\$?|[{}]/g;
+
+// Puts a line marker at the start of each body line that begins in plain text, so double-clicks can map the preview to source lines.
+export function markLines(text, firstLine, addPlaceholder) {
+  const parts = [];
+  const stack = [];
+  let depth = 0;
+  let math = false;
+  let line = firstLine;
+  for (const source of text.split(/(?<=\n)/)) {
+    const lead = /^[ \t]*/.exec(source)[0].length;
+    const rest = source.slice(lead);
+    const safe = () => depth === 0 && !math && stack.every(env => !env.unmarked && !env.needsItem);
+    let marked = source;
+    if (/^\\item(?![a-zA-Z@])/.test(rest)) {
+      const top = stack.at(-1);
+      if (top) top.needsItem = false;
+      const item = readGroup(source, lead + 5, "[")?.end ?? lead + 5;
+      const at = skipSpace(source, item);
+      if (safe()) marked = source.slice(0, at) + addPlaceholder({ line }) + source.slice(at);
+    }
+    else if (rest.trim() && !/^(?:%|\\(?:end|centering|\\)(?![a-zA-Z@])|[[\]{}&])/.test(rest) && safe()) {
+      marked = source.slice(0, lead) + addPlaceholder({ line }) + rest;
+    }
+    parts.push(marked);
+    for (const match of source.matchAll(lineToken)) {
+      const [token, , command, name, item] = match;
+      if (token === "{") depth++;
+      else if (token === "}") depth = Math.max(0, depth - 1);
+      else if (token[0] === "$" || token === "\\(" || token === "\\[") math = token[0] === "$" ? !math : true;
+      else if (token === "\\)" || token === "\\]") math = false;
+      else if (item && stack.length) stack.at(-1).needsItem = false;
+      else if (command === "begin") stack.push({ name, unmarked: unmarkedEnvironments.has(name.replace(/\*$/, "")), needsItem: listEnvironments.has(name) });
+      else if (command === "end" && stack.at(-1)?.name === name) stack.pop();
+    }
+    line++;
+  }
+  return parts.join("");
+}
+
 export function prepareLiveSource(text, addPlaceholder = value => value.figure ? "\\texttt{TikZ figure}" : "", context = {}) {
   const document = findDocumentStart(text);
   const preamble = preparePreamble(document ? text.slice(0, document.start) : text, !document);
   context.style = preamble.style;
-  const body = replaceBody(text.slice(document?.end ?? preamble.cursor), preamble, addPlaceholder, { remaining: 256_000 });
+  const bodyStart = document?.end ?? preamble.cursor;
+  let body = text.slice(bodyStart);
+  if (context.markLines) body = markLines(body, text.slice(0, bodyStart).split("\n").length, addPlaceholder);
+  body = replaceBody(body, preamble, addPlaceholder, { remaining: 256_000 });
   if (document) return preamble.header + preamble.text + text.slice(document.start, document.end) + body;
   // Keep the wrapper on the first line so parser line numbers refer to the source.
   return preamble.header + preamble.declarations.join("") + "\\begin{document}" + preamble.text + body + "\n\\end{document}";
@@ -815,12 +863,14 @@ export function recoverLiveSource(text, location, addPlaceholder) {
   return text.slice(0, start) + preserveLines(original, placeholder) + text.slice(end);
 }
 
-// A block placeholder replaces its whole paragraph when nothing else in it has content.
-function replaceBlock(node, block) {
+// A block placeholder replaces its whole paragraph when nothing else in it has content; line markers stay before it.
+function replaceBlock(node, block, isLineMark) {
   const paragraph = node.closest("p");
-  const alone = paragraph && [...paragraph.childNodes].every(child =>
-    child === node || (!child.textContent.trim() && (child.nodeType === Node.TEXT_NODE || child.localName === "span")));
-  (alone ? paragraph : node).replaceWith(block);
+  const children = paragraph ? [...paragraph.childNodes] : [];
+  const alone = paragraph && children.every(child => child === node || isLineMark(child) ||
+    (!child.textContent.trim() && (child.nodeType === Node.TEXT_NODE || child.localName === "span")));
+  if (alone) paragraph.replaceWith(...children.filter(isLineMark), block);
+  else node.replaceWith(block);
 }
 
 // latex.js leaves \tableofcontents empty, so the entries are copied from the numbered headings.
@@ -879,7 +929,7 @@ function renderTable(document, rows, renderCell) {
   return table;
 }
 
-export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
+export function parseLiveDocument(text, { parse, HtmlGenerator }, labels, { markLines = true } = {}) {
   let prefix = "lightjet-placeholder-";
   while (text.includes(prefix)) prefix += "-";
   const placeholders = new Map();
@@ -888,14 +938,23 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
     placeholders.set(id, value);
     return "\\verb|" + id + "|";
   }
+  const isLineMark = node => node.classList?.contains("live-line") || placeholders.get(node.localName === "code" && node.textContent)?.line !== undefined;
   function fillPlaceholders(fragment) {
     const colorStarts = new Map();
     const colorEnds = [];
+    const lineMarks = [];
     for (const node of placeholders.size ? fragment.querySelectorAll("code.tt") : []) {
       const placeholder = placeholders.get(node.textContent);
       if (!placeholder) continue;
       const document = node.ownerDocument;
-      if (placeholder.box !== undefined) {
+      if (placeholder.line) {
+        const mark = document.createElement("span");
+        mark.className = "live-line";
+        mark.dataset.line = placeholder.line;
+        node.replaceWith(mark);
+        lineMarks.push(mark);
+      }
+      else if (placeholder.box !== undefined) {
         const box = node.closest(".list.quote");
         box?.classList.add("live-box");
         if (placeholder.box) box?.setAttribute("style", placeholder.box);
@@ -906,12 +965,12 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
       else if (placeholder.toc) {
         const toc = document.createElement("div");
         toc.className = "live-toc";
-        replaceBlock(node, toc);
+        replaceBlock(node, toc, isLineMark);
       }
       else if (placeholder.rule) {
         const rule = document.createElement("hr");
         rule.className = "live-rule";
-        replaceBlock(node, rule);
+        replaceBlock(node, rule, isLineMark);
       }
       else if (placeholder.verbatim !== undefined) {
         const pre = document.createElement("pre");
@@ -949,6 +1008,11 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
       end.remove();
     }
     for (const start of colorStarts.values()) start.remove();
+    // A paragraph that only held markers, as before a heading, would add an empty gap.
+    for (const mark of lineMarks) {
+      const paragraph = mark.parentNode?.closest?.("p");
+      if (paragraph && !paragraph.textContent.trim() && !paragraph.querySelector(":not(span)")) paragraph.replaceWith(...paragraph.querySelectorAll(".live-line"));
+    }
     for (const toc of fragment.querySelectorAll(".live-toc")) fillContents(toc, fragment);
     return fragment;
   }
@@ -957,7 +1021,7 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
     const fragment = fillPlaceholders(generator.domFragment());
     return fragment.querySelector(".body") ?? fragment;
   }
-  const context = {};
+  const context = { markLines };
   let source = prepareLiveSource(text, addPlaceholder, context);
   for (let attempt = 0; ; attempt++) {
     try {
@@ -970,6 +1034,32 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels) {
       source = recovered;
     }
   }
+}
+
+// The index of the last line marker before node, or -1.
+function markBefore(marks, node) {
+  let low = 0;
+  let high = marks.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    if (marks[middle].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      found = middle;
+      low = middle + 1;
+    }
+    else high = middle - 1;
+  }
+  return found;
+}
+
+// The source position of a double-clicked word: the first line from line up to next that contains it, else line itself.
+export function findWord(text, line, next, word) {
+  const lines = text.split(/\r\n?|\n/);
+  for (let index = line; word && index < Math.max(next, line + 1) && index <= lines.length; index++) {
+    const column = lines[index - 1].indexOf(word);
+    if (column >= 0) return { line: index, column: column + 1 };
+  }
+  return { line, column: 1 };
 }
 
 function scrollFraction(section) {
@@ -1025,6 +1115,9 @@ export function createLiveView(section, labels, post) {
   let documentStyle;
   let failure;
   let hiddenScroll = 0;
+  // The source of the page now on screen, and a line to scroll to once the first page renders.
+  let shown;
+  let pendingLine;
 
   function updateLabels() {
     section.setAttribute("aria-label", labels.live);
@@ -1080,6 +1173,21 @@ export function createLiveView(section, labels, post) {
       .live-table td { padding: 0.15em 0.6em; vertical-align: top; }
       .live-table.live-rule-above, .live-table tr.live-rule-above td { border-top: 1px solid; }
       .live-table tr.live-rule-below td { border-bottom: 1px solid; }
+      .page { position: relative; }
+      .live-sync {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 1.5em;
+        border-left: 3px solid #d87313;
+        background: rgb(255 184 71 / 35%);
+        pointer-events: none;
+        animation: live-sync-fade 1s both;
+      }
+      @keyframes live-sync-fade {
+        0%, 65% { opacity: 1; }
+        100% { opacity: 0; }
+      }
       .live-figure, .live-omitted {
         display: inline-block;
         border: 1px solid;
@@ -1092,6 +1200,17 @@ export function createLiveView(section, labels, post) {
     paper.addEventListener("click", event => {
       const target = event.target.closest?.("[data-target]")?.dataset.target;
       if (target) paper.querySelector("#" + CSS.escape(target))?.scrollIntoView({ block: "start" });
+    });
+    paper.addEventListener("dblclick", event => {
+      if (!shown) return;
+      const selection = shadow.getSelection?.() ?? document.getSelection();
+      const node = selection?.anchorNode && paper.contains(selection.anchorNode) ? selection.anchorNode : event.target;
+      const marks = paper.querySelectorAll(".live-line");
+      const index = markBefore(marks, node);
+      if (index < 0) return;
+      const line = Number(marks[index].dataset.line);
+      const next = Number(marks[index + 1]?.dataset.line ?? line + 1);
+      post({ type: "liveDoubleClicked", version: shown.version, ...findWord(shown.text, line, next, selection?.toString().trim()) });
     });
 
     loading = Promise.all([import("./latexjs/latex.mjs"), ...styles]).then(
@@ -1129,6 +1248,7 @@ export function createLiveView(section, labels, post) {
       generator.applyLengthsAndGeometryToDom(paper);
       applyDocumentStyle(paper, documentStyle, style);
       paper.replaceChildren(fragment);
+      shown = rendered;
       failure = undefined;
       message = { type: "liveRendered", version, ms: Math.round(performance.now() - started) };
     }
@@ -1138,7 +1258,45 @@ export function createLiveView(section, labels, post) {
     }
     updateLabels();
     if (!section.hidden) restoreScroll(section, fraction);
+    if (shown && pendingLine !== undefined) scrollToLine(pendingLine);
     post(message);
+  }
+
+  // Scrolls to the 1-based source line: its marker, or a point between the markers around it, and flashes it.
+  function scrollToLine(line) {
+    pendingLine = shown ? undefined : line;
+    if (!shown || section.hidden) return;
+    const marks = [...paper.querySelectorAll(".live-line")];
+    let best;
+    for (const mark of marks) {
+      const markLine = Number(mark.dataset.line);
+      if (markLine <= line && markLine > Number(best?.dataset.line ?? 0)) best = mark;
+    }
+    if (!best) return;
+    const paperTop = paper.getBoundingClientRect().top;
+    // A mark before a heading sits in its top margin, so measure the first text after the mark.
+    const top = mark => {
+      const next = marks[marks.indexOf(mark) + 1];
+      const walker = document.createTreeWalker(paper, NodeFilter.SHOW_TEXT);
+      walker.currentNode = mark;
+      let text = walker.nextNode();
+      while (text && !text.data.trim()) text = walker.nextNode();
+      const range = document.createRange();
+      if (text && !(next && next.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING)) range.selectNodeContents(text);
+      else range.selectNode(mark);
+      return range.getBoundingClientRect().top - paperTop;
+    };
+    const start = Number(best.dataset.line);
+    const following = marks.slice(marks.indexOf(best) + 1).find(mark => Number(mark.dataset.line) > start);
+    let y = top(best);
+    if (following && line > start) y += (top(following) - y) * Math.min(1, (line - start) / (Number(following.dataset.line) - start));
+    section.scrollTop += paperTop - section.getBoundingClientRect().top + y - section.clientHeight / 3;
+    paper.querySelector(".live-sync")?.remove();
+    const flash = document.createElement("div");
+    flash.className = "live-sync";
+    flash.style.top = y + "px";
+    flash.addEventListener("animationend", () => flash.remove(), { once: true });
+    paper.append(flash);
   }
 
   return {
@@ -1156,6 +1314,9 @@ export function createLiveView(section, labels, post) {
       latest = { text: source.text, version: source.version };
       load();
       scheduleRender();
+    },
+    scrollToLine(line) {
+      if (Number.isInteger(line) && line > 0) scrollToLine(line);
     },
     updateLabels,
   };

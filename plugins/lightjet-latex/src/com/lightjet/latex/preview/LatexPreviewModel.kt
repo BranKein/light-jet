@@ -142,6 +142,10 @@ internal sealed interface LatexViewerMessage {
   /** [zoom] is saved as is and restored with [latexZoomJson]. */
   data class ZoomChanged(val zoom: String) : LatexViewerMessage
   data class ShowLive(val value: Boolean) : LatexViewerMessage
+  /** [line] and [column] are 1-based, in the Live source of [version]. */
+  data class LiveDoubleClicked(val version: Long, val line: Int, val column: Int) : LatexViewerMessage
+  /** [view] is "pdf", "live" or "logs". */
+  data class ViewChanged(val view: String) : LatexViewerMessage
 }
 
 internal fun parseLatexViewerMessage(json: String): LatexViewerMessage? {
@@ -165,6 +169,12 @@ internal fun parseLatexViewerMessage(json: String): LatexViewerMessage? {
     "setCompileOnSave" -> LatexViewerMessage.SetCompileOnSave(number("value")?.booleanOrNull ?: return null)
     "setInvertPages" -> LatexViewerMessage.SetInvertPages(number("value")?.booleanOrNull ?: return null)
     "showLive" -> LatexViewerMessage.ShowLive(number("value")?.booleanOrNull ?: return null)
+    "liveDoubleClicked" -> LatexViewerMessage.LiveDoubleClicked(
+      number("version")?.longOrNull ?: return null,
+      number("line")?.intOrNull?.takeIf { it > 0 } ?: return null,
+      number("column")?.intOrNull?.takeIf { it > 0 } ?: 1,
+    )
+    "viewChanged" -> LatexViewerMessage.ViewChanged(string("view") ?: return null)
     "openSource" -> LatexViewerMessage.OpenSource(string("file") ?: return null, number("line")?.intOrNull?.takeIf { it > 0 })
     "zoomChanged" -> {
       val zoom = string("zoom")?.takeIf { it in zoomModes }

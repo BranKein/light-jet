@@ -59,23 +59,74 @@ internal class LatexDebouncer<K : Any>(
 
 private val inputCommand = Regex("""\\(?:input|include)\s*\{([^}]*)}""")
 
+/** [line] is 1-based. */
+internal data class LatexSourceLine(val file: Path, val line: Int)
+
+/** A Live preview source with the file and line each of its lines came from. */
+internal class LatexLiveSource(val text: String, private val origins: List<LatexSourceLine>) {
+  /** Where the 1-based [line] of [text] came from. */
+  fun origin(line: Int): LatexSourceLine? = origins.getOrNull(line - 1)
+
+  /** The 1-based line of [text] that holds [line] of [file], or the nearest one before it. */
+  fun lineOf(file: Path, line: Int): Int? {
+    var best: Int? = null
+    var bestLine = 0
+    origins.forEachIndexed { index, origin ->
+      if (origin.file == file && origin.line in (bestLine + 1)..line) {
+        best = index + 1
+        bestLine = origin.line
+      }
+    }
+    return best
+  }
+}
+
 /**
  * The text of [main] with its `\input{...}` and `\include{...}` files inlined recursively, or null when [main] cannot be read.
  * Names resolve against the directory of [main] and get `.tex` without an extension, as in LaTeX.
  * Missing files, commented-out commands, cycles and nesting beyond a fixed depth stay as written.
  */
-internal fun inlineLatexInputs(main: Path, readText: (Path) -> String?): String? {
-  val root = main.toAbsolutePath().normalize()
-  val directory = root.parent ?: return readText(root)
+internal fun inlineLatexInputs(main: Path, readText: (Path) -> String?): String? = inlineLatexSource(main, readText)?.text
 
-  fun inline(text: String, stack: List<Path>): String = inputCommand.replace(text) { match ->
-    val target = latexInputPath(directory, match.groupValues[1])
-    if (target == null || target in stack || stack.size > MAX_INPUT_DEPTH || isCommented(text, match.range.first)) return@replace match.value
-    val included = readText(target) ?: return@replace match.value
-    inline(included, stack.plusElement(target))
+/** Like [inlineLatexInputs], and records where each line of the result came from. */
+internal fun inlineLatexSource(main: Path, readText: (Path) -> String?): LatexLiveSource? {
+  val root = main.toAbsolutePath().normalize()
+  val rootText = readText(root) ?: return null
+  val directory = root.parent ?: return LatexLiveSource(rootText, rootText.lines().indices.map { LatexSourceLine(root, it + 1) })
+  val out = StringBuilder()
+  val origins = mutableListOf(LatexSourceLine(root, 1))
+
+  fun inline(text: String, file: Path, stack: List<Path>) {
+    var line = 1
+    fun append(part: CharSequence) {
+      for (char in part) {
+        out.append(char)
+        if (char == '\n') origins.add(LatexSourceLine(file, ++line))
+      }
+    }
+    var end = 0
+    for (match in inputCommand.findAll(text)) {
+      val target = latexInputPath(directory, match.groupValues[1])
+      val included = if (target == null || target in stack || stack.size > MAX_INPUT_DEPTH || isCommented(text, match.range.first)) null
+      else readText(target)
+      append(text.subSequence(end, match.range.first))
+      end = match.range.last + 1
+      if (target == null || included == null) {
+        append(match.value)
+        continue
+      }
+      // An input on a line of its own makes that line start the included file.
+      if (text.substring(text.lastIndexOf('\n', match.range.first - 1) + 1, match.range.first).isBlank()) {
+        origins[origins.lastIndex] = LatexSourceLine(target, 1)
+      }
+      inline(included, target, stack.plusElement(target))
+      line += match.value.count { it == '\n' }
+    }
+    append(text.subSequence(end, text.length))
   }
 
-  return readText(root)?.let { inline(it, listOf(root)) }
+  inline(rootText, root, listOf(root))
+  return LatexLiveSource(out.toString(), origins)
 }
 
 private fun latexInputPath(directory: Path, name: String): Path? {
@@ -104,7 +155,7 @@ private fun isCommented(text: String, index: Int): Boolean {
 }
 
 /** The Live preview source of [main]: open documents with their unsaved edits, other files from disk. Needs read access. */
-internal fun liveLatexSource(main: Path): String? = inlineLatexInputs(main) { path ->
+internal fun liveLatexSource(main: Path): LatexLiveSource? = inlineLatexSource(main) { path ->
   val document = LocalFileSystem.getInstance().findFileByNioFile(path)?.let { FileDocumentManager.getInstance().getCachedDocument(it) }
   document?.text ?: try {
     if (Files.isRegularFile(path)) Files.readString(path) else null

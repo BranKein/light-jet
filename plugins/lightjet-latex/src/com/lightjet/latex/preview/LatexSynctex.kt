@@ -152,6 +152,7 @@ internal class LatexSynctex(private val project: Project, private val scope: Cor
     val main = project.service<LatexProjectsService>().preferredProject(source)?.main ?: return
     val previews = project.service<LatexPreviewService>()
     previews.showPreview(file, editor)
+    if (previews.scrollLive(main, source, line)) return
     start {
       // SyncTeX matches input names textually, so also try the name TeX was given when the absolute one has no match.
       val target = sequenceOf(source.toString(), main.parent.relativize(source).toString()).distinct().firstNotNullOfOrNull { input ->

@@ -30,6 +30,7 @@ import com.lightjet.latex.LatexProjectsService
 import com.lightjet.latex.LatexResources
 import com.lightjet.latex.LatexSettings
 import com.lightjet.latex.LatexSettingsListener
+import com.lightjet.latex.LatexLiveSource
 import com.lightjet.latex.liveRenderingEnabled
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -61,6 +62,9 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
   // The Live state last sent to the page, or null before the page is ready.
   private var liveSent: Boolean? = null
   private var liveVersion = 0L
+  // The last Live sources sent, newest last, to map a double-click in a page that still shows an older one.
+  private val liveSources = ArrayDeque<Pair<Long, LatexLiveSource>>()
+  private var view = "pdf"
   @Volatile private var disposed = false
 
   init {
@@ -128,6 +132,7 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
     when (message) {
       LatexViewerMessage.Ready -> {
         page.ready()
+        view = "pdf"
         theme = null
         execute("setLabels(${latexViewerLabelsJson()})")
         sendTheme()
@@ -163,6 +168,12 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
       is LatexViewerMessage.OpenSource -> service.openSource(message.file, message.line)
       is LatexViewerMessage.ZoomChanged -> settings().previewZoom = message.zoom
       is LatexViewerMessage.ShowLive -> execute("showLive(${message.value})")
+      is LatexViewerMessage.ViewChanged -> view = message.view
+      is LatexViewerMessage.LiveDoubleClicked -> {
+        if (!service<LatexSettings>().state.syncOnDoubleClick) return
+        val origin = liveSources.lastOrNull { it.first == message.version }?.second?.origin(message.line) ?: return
+        service.openSource(origin.file.toString(), origin.line, if (origin.line == message.line) message.column else 1)
+      }
     }
   }
 
@@ -175,12 +186,23 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
   fun wantsLiveSource(): Boolean = !disposed && page.isReady && component.isShowing && liveRenderingEnabled()
 
   /** Called on the EDT with the source from [LatexPreviewService.updateLiveSource]. */
-  fun setLiveSource(text: String) {
-    val source = buildJsonObject {
-      put("text", text)
+  fun setLiveSource(source: LatexLiveSource) {
+    val json = buildJsonObject {
+      put("text", source.text)
       put("version", ++liveVersion)
     }
-    execute("setLiveSource($source)")
+    liveSources.addLast(liveVersion to source)
+    if (liveSources.size > 4) liveSources.removeFirst()
+    execute("setLiveSource($json)")
+  }
+
+  /** Called on the EDT. Whether this pane shows the Live view. */
+  fun isShowingLive(): Boolean = !disposed && page.isReady && view == "live" && component.isShowing
+
+  /** Called on the EDT. Scrolls the Live view to the 1-based [line] of [file]. */
+  fun scrollLiveTo(file: Path, line: Int) {
+    val target = liveSources.lastOrNull()?.second?.lineOf(file, line) ?: return
+    execute("scrollLiveTo($target)")
   }
 
   /** Called on the EDT when the service has a new PDF version for this project. */

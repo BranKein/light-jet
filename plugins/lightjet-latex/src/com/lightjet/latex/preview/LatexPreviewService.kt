@@ -106,9 +106,9 @@ internal class LatexPreviewService(private val project: Project, private val sco
     else editors.forEach { it.showLogs() }
   }
 
-  /** Opens [file] at the 1-based [line] in a text editor, showing the editor half of a preview split. */
+  /** Opens [file] at the 1-based [line] and [column] in a text editor, showing the editor half of a preview split. */
   @RequiresEdt
-  fun openSource(file: String, line: Int?) {
+  fun openSource(file: String, line: Int?, column: Int = 1) {
     val path = try {
       Path.of(file)
     }
@@ -116,7 +116,7 @@ internal class LatexPreviewService(private val project: Project, private val sco
       return
     }
     val virtualFile = LocalFileSystem.getInstance().findFileByNioFile(path) ?: return
-    val descriptor = if (line == null) OpenFileDescriptor(project, virtualFile) else OpenFileDescriptor(project, virtualFile, line - 1, 0)
+    val descriptor = if (line == null) OpenFileDescriptor(project, virtualFile) else OpenFileDescriptor(project, virtualFile, line - 1, column - 1)
     showEditor(virtualFile)
     descriptor.navigate(true)
     // The file may have opened just now, with a remembered preview-only layout.
@@ -172,12 +172,20 @@ internal class LatexPreviewService(private val project: Project, private val sco
     if (synchronized(preview) { preview.editors.none { it.wantsLiveSource() } }) return
     val request = ++preview.liveRequest
     scope.launch {
-      val text = readAction { liveLatexSource(preview.main) } ?: return@launch
+      val source = readAction { liveLatexSource(preview.main) } ?: return@launch
       withContext(Dispatchers.EDT) {
         if (request != preview.liveRequest) return@withContext
-        synchronized(preview) { preview.editors.filter { it.wantsLiveSource() } }.forEach { it.setLiveSource(text) }
+        synchronized(preview) { preview.editors.filter { it.wantsLiveSource() } }.forEach { it.setLiveSource(source) }
       }
     }
+  }
+
+  /** Scrolls the previews of [main] that show the Live view to the 1-based [line] of [file]. Returns whether any shows it. */
+  @RequiresEdt
+  fun scrollLive(main: Path, file: Path, line: Int): Boolean {
+    val editors = previews[normalize(main)]?.let { synchronized(it) { it.editors.filter(LatexPreviewEditor::isShowingLive) } }.orEmpty()
+    editors.forEach { it.scrollLiveTo(file, line) }
+    return editors.isNotEmpty()
   }
 
   fun isOpen(main: Path): Boolean = previews[normalize(main)]?.let { synchronized(it) { it.editors.isNotEmpty() } } == true
