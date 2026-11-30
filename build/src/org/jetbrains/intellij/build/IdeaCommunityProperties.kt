@@ -123,6 +123,7 @@ open class IdeaCommunityProperties(private val communityHomeDir: Path) : JetBrai
     val bundledPlugins = IDEA_BUNDLED_PLUGINS + sequenceOf(
       "intellij.javaFX.community",
       "intellij.lightjet.t3code",
+      "intellij.lightjet.latex",
     )
     val unknownExclusions = LIGHTJET_EXCLUDED_PLUGINS - bundledPlugins.toSet()
     check(unknownExclusions.isEmpty()) { "LightJet excludes plugins that are not bundled: $unknownExclusions" }

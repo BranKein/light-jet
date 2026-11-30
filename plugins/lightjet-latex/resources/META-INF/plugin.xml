@@ -1,0 +1,31 @@
+<idea-plugin>
+  <id>com.lightjet.latex</id>
+  <name>LaTeX</name>
+  <vendor>LightJet</vendor>
+  <resource-bundle>messages.LatexBundle</resource-bundle>
+
+  <dependencies>
+    <plugin id="com.intellij.modules.platform"/>
+    <plugin id="com.intellij.modules.jcef"/>
+    <module name="intellij.libraries.jcef"/>
+    <module name="intellij.platform.ui.jcef"/>
+  </dependencies>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationConfigurable parentId="tools" id="lightjet.latex"
+                             instance="com.lightjet.latex.LatexConfigurable"
+                             bundle="messages.LatexBundle" key="settings.display.name"/>
+    <toolWindow id="LaTeX" anchor="left" icon="AllIcons.FileTypes.Text"
+                factoryClass="com.lightjet.latex.LatexToolWindowFactory"/>
+    <notificationGroup id="LightJet LaTeX" displayType="BALLOON"
+                       bundle="messages.LatexBundle" key="notification.group.latex"/>
+  </extensions>
+
+  <actions>
+    <group id="LightJet.Latex.Toolbar">
+      <action id="LightJet.Latex.Compile" class="com.lightjet.latex.CompileLatexAction" icon="AllIcons.Actions.Execute">
+        <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+      </action>
+    </group>
+  </actions>
+</idea-plugin>
