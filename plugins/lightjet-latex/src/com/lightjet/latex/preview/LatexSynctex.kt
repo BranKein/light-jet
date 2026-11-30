@@ -24,6 +24,7 @@ import com.lightjet.latex.LatexSettings
 import com.lightjet.latex.LatexTool
 import com.lightjet.latex.LatexToolchain
 import com.lightjet.latex.isLocalTexFile
+import com.lightjet.latex.latexOutputDir
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.Nls
 import java.awt.event.InputEvent
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
@@ -86,6 +88,41 @@ internal fun resolveSynctexInput(input: String, directory: Path, exists: (Path) 
   return path.resolveSibling("${path.fileName}.tex").takeIf(exists)
 }
 
+private val CONTENTS_LINE = Regex("""^\\contentsline\s*\{(\w+)\}\{(.*)\}\{[^{}]*\}\{[^{}]*\}%?\s*$""")
+private val NUMBER_LINE = Regex("""^\\numberline\s*\{[^{}]*\}""")
+private val WHITESPACE = Regex("""\s+""")
+private val LIST_COMMANDS = mapOf("toc" to "tableofcontents", "lof" to "listoffigures", "lot" to "listoftables")
+
+/**
+ * The source line for a line of a generated list file ([extension] `toc`, `lof` or `lot`): the heading or caption
+ * that [entry] lists, else the command that prints the list. [sources] holds each file with its lines, main file first.
+ */
+internal fun findGeneratedListSource(entry: String?, extension: String, sources: List<Pair<Path, List<String>>>): Pair<Path, Int>? {
+  val match = entry?.trim()?.let(CONTENTS_LINE::matchEntire)
+  if (match != null) {
+    val kind = match.groupValues[1]
+    // Captions are listed as `{\ignorespaces text}`.
+    val title = WHITESPACE.replace(match.groupValues[2].replace(NUMBER_LINE, "").replace("\\ignorespaces", ""), "").removePrefix("{")
+    val command = if (kind == "figure" || kind == "table") "caption" else kind
+    val heading = Regex("""\\$command\*?\s*(\[[^\]]*\])?\s*\{""")
+    if (title.isNotEmpty()) {
+      for ((file, lines) in sources) {
+        val index = lines.indexOfFirst { text ->
+          val found = heading.find(text) ?: return@indexOfFirst false
+          WHITESPACE.replace(text.substring(found.range.last + 1), "").startsWith(title)
+        }
+        if (index >= 0) return file to index + 1
+      }
+    }
+  }
+  val list = LIST_COMMANDS[extension] ?: return null
+  for ((file, lines) in sources) {
+    val index = lines.indexOfFirst { it.contains("\\$list") }
+    if (index >= 0) return file to index + 1
+  }
+  return null
+}
+
 /** Runs SyncTeX lookups between the TeX sources and the PDF shown in their preview. */
 @Service(Service.Level.PROJECT)
 internal class LatexSynctex(private val project: Project, private val scope: CoroutineScope) {
@@ -101,7 +138,9 @@ internal class LatexSynctex(private val project: Project, private val scope: Cor
       val output = run(main) { pdf -> listOf("edit", "-o", "$page:$x:$y:$pdf") } ?: return@start
       val source = parseSynctexEdit(output) ?: return@start
       val file = resolveSynctexInput(source.input, main.parent) ?: return@start
-      withContext(Dispatchers.EDT) { project.service<LatexPreviewService>().openSource(file.toString(), source.line) }
+      // XeTeX also records generated files such as the .toc; send those clicks to the heading they list.
+      val (target, line) = if (file.startsWith(latexOutputDir(main))) generatedSource(main, file, source.line) else file to source.line
+      withContext(Dispatchers.EDT) { project.service<LatexPreviewService>().openSource(target.toString(), line) }
     }
   }
 
@@ -120,6 +159,20 @@ internal class LatexSynctex(private val project: Project, private val scope: Cor
       } ?: return@start
       previews.scrollTo(main, target.page, target.x, target.y, target.w, target.h)
     }
+  }
+
+  private fun generatedSource(main: Path, generated: Path, line: Int): Pair<Path, Int> {
+    val entry = readLines(generated)?.getOrNull(line - 1)
+    val sources = (listOf(main) + project.service<LatexProjectsService>().macroFiles(main).filter { it != main })
+      .mapNotNull { file -> readLines(file)?.let { file to it } }
+    return findGeneratedListSource(entry, generated.fileName.toString().substringAfterLast('.'), sources) ?: (main to 1)
+  }
+
+  private fun readLines(file: Path): List<String>? = try {
+    Files.readAllLines(file)
+  }
+  catch (_: IOException) {
+    null
   }
 
   private fun enabled(): Boolean = service<LatexSettings>().state.syncOnDoubleClick
