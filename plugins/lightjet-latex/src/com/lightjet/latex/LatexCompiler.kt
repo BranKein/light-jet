@@ -41,7 +41,7 @@ internal enum class LatexCompiler(val id: String, val tool: LatexTool, private v
 
 private val PROGRAM_COMMENT = Regex("""^\s*%\s*!TEX\s+(?:TS-)?program\s*=\s*(\S+)\s*$""", RegexOption.IGNORE_CASE)
 
-internal fun resolveCompiler(mainFile: Path): LatexCompiler {
+internal fun resolveCompiler(mainFile: Path, projectOverride: LatexCompiler? = null): LatexCompiler {
   val directive = Files.newInputStream(mainFile).bufferedReader().useLines { lines ->
     lines.take(20).firstNotNullOfOrNull { line ->
       val program = PROGRAM_COMMENT.matchEntire(line.removePrefix("\uFEFF"))?.groupValues?.get(1)
@@ -54,5 +54,5 @@ internal fun resolveCompiler(mainFile: Path): LatexCompiler {
       }
     }
   }
-  return directive ?: LatexCompiler.fromId(service<LatexSettings>().getState().defaultCompiler)
+  return directive ?: projectOverride ?: LatexCompiler.fromId(service<LatexSettings>().getState().defaultCompiler)
 }
