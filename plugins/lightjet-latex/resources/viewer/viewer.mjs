@@ -11,6 +11,7 @@ import {
   restorePosition,
   visibleRange,
 } from "./geometry.mjs";
+import { createLiveView } from "./live.mjs";
 import { createLogView, icon } from "./logs.mjs";
 import { clampZoom, CSS_UNITS, logBadge, MAX_ZOOM, MIN_ZOOM, parsePageInput, parseZoom, stepZoom, ZOOM_MENU, zoomPercent } from "./toolbar.mjs";
 
@@ -459,7 +460,7 @@ window.addEventListener("keydown", event => {
     closeMenu(true);
     return;
   }
-  if (!active || logsOpen || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  if (!active || currentView !== "pdf" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
   const direction = { "+": 1, "=": 1, "-": -1, "_": -1, "0": 0 }[event.key];
   if (direction === undefined) return;
   event.preventDefault();
@@ -482,7 +483,7 @@ window.addEventListener("pagehide", () => {
   pending = active = undefined;
 });
 
-// Toolbar and log view
+// Toolbar and alternate views
 
 const labels = {
   recompile: "Recompile",
@@ -491,6 +492,10 @@ const labels = {
   compileOnSave: "Compile on save",
   stopCompilation: "Stop compilation",
   logs: "Logs",
+  live: "Live preview",
+  liveError: "Live preview error",
+  liveErrorLine: "(line {line})",
+  liveLoadError: "Could not load the LaTeX preview files.",
   backToPdf: "Back to PDF",
   download: "Download PDF",
   invertPages: "Invert page colors",
@@ -538,9 +543,11 @@ const controls = {
   zoomLabel: $("#zoom-label"),
 };
 const logsSection = $("#logs-view");
+const liveSection = $("#live-view");
 const compileState = { compiling: false, compileOnSave: false };
 const logView = createLogView(logsSection, labels, (file, line) => post({ type: "openSource", file, line }));
-let logsOpen = false;
+const liveView = createLiveView(liveSection, labels, post);
+let currentView = "pdf";
 let openMenu;
 
 function setInvert(invert) {
@@ -558,6 +565,7 @@ function applyLabels() {
   updateCompileControls();
   updateLogBadge();
   logView.render();
+  liveView.updateLabels();
 }
 
 function setLabels(values) {
@@ -597,14 +605,26 @@ function setLog(log) {
 }
 
 function showLogs(open) {
-  const focusBack = document.activeElement === (logsOpen ? controls.back : controls.logs);
-  logsOpen = Boolean(open);
+  if (open || currentView === "logs") showView(open ? "logs" : "pdf");
+}
+
+function showLive(open) {
+  if (open || currentView === "live") showView(open ? "live" : "pdf");
+}
+
+function showView(view) {
+  if (currentView === view) return;
+  const focused = document.activeElement;
+  const outgoing = currentView === "logs" ? logsSection : currentView === "live" ? liveSection : viewer;
+  const restoreFocus = outgoing.contains(focused) || focused === (currentView === "pdf" ? controls.logs : controls.back);
+  currentView = view;
   closeMenu(false);
-  root.toggleAttribute("data-logs", logsOpen);
-  logsSection.hidden = !logsOpen;
-  controls.logs.hidden = logsOpen;
-  controls.back.hidden = !logsOpen;
-  if (focusBack) (logsOpen ? controls.back : controls.logs).focus();
+  root.toggleAttribute("data-alternate-view", view !== "pdf");
+  logsSection.hidden = view !== "logs";
+  liveView.show(view === "live");
+  controls.logs.hidden = view !== "pdf";
+  controls.back.hidden = view === "pdf";
+  if (restoreFocus) (view === "pdf" ? controls.logs : controls.back).focus();
 }
 
 function buildZoomMenu() {
@@ -708,7 +728,7 @@ controls.stopCompile.addEventListener("click", () => {
   closeMenu(true);
 });
 controls.logs.addEventListener("click", () => showLogs(true));
-controls.back.addEventListener("click", () => showLogs(false));
+controls.back.addEventListener("click", () => showView("pdf"));
 controls.download.addEventListener("click", () => post({ type: "download" }));
 controls.invert.addEventListener("click", () => {
   const invert = !root.hasAttribute("data-invert");
@@ -744,5 +764,8 @@ controls.zoomMenu.addEventListener("click", event => {
 applyLabels();
 updateDocumentControls();
 
-window.lightjetViewer = { show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs };
+window.lightjetViewer = {
+  show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs, showLive,
+  setLiveSource: liveView.setSource,
+};
 post({ type: "ready" });
