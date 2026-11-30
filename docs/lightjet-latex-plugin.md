@@ -188,7 +188,7 @@ pdf.js 쪽이 처음부터 갖출 것:
 
 ## 8. 작업 나누기
 
-구현은 Codex 하위 세션이 하고, 리드(Claude)가 나누고, 검토하고, 병합하고, 빌드와 설치를 합니다. 하위 세션마다 worktree 하나, 브랜치 `lightjet-latex/<작업 id>`를 씁니다.
+구현은 Codex 하위 세션이 하고, 리드(Claude)가 나누고, 검토하고, 병합하고, 빌드와 설치를 합니다. LaTeX 작업은 기능 브랜치 `lightjet-latex/dev`(`lightjet-dev`에서 땀)에서 합니다. 하위 세션마다 worktree 하나와 `lightjet-latex/dev`에서 딴 브랜치 `lightjet-latex/<작업 id>`(예: `lightjet-latex/l1`)를 쓰고, 리드가 `lightjet-latex/dev`에 병합합니다. 기능이 끝나면 `lightjet-latex/dev`를 `lightjet-dev`에 병합합니다.
 같은 파일을 두 세션이 동시에 고치지 않습니다. `plugin.xml`은 한 번에 한 세션만 고치고, 다른 세션은 넣을 내용을 보고에 적어 리드가 병합할 때 넣습니다.
 
 | 작업 | 내용 | 먼저 끝나야 하는 것 |
