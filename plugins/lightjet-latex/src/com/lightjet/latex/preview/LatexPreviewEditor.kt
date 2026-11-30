@@ -30,6 +30,7 @@ import com.lightjet.latex.LatexProjectsService
 import com.lightjet.latex.LatexResources
 import com.lightjet.latex.LatexSettings
 import com.lightjet.latex.LatexSettingsListener
+import com.lightjet.latex.liveRenderingEnabled
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -37,6 +38,7 @@ import org.cef.misc.IntRef
 import org.cef.misc.StringRef
 import org.cef.network.CefResponse
 import java.awt.BorderLayout
+import java.awt.event.HierarchyEvent
 import java.nio.file.Path
 import javax.swing.JPanel
 
@@ -56,6 +58,9 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
   private val page = LatexPreviewPage()
   private var theme: LatexPreviewTheme? = null
   private var logsRequested = false
+  // The Live state last sent to the page, or null before the page is ready.
+  private var liveSent: Boolean? = null
+  private var liveVersion = 0L
   @Volatile private var disposed = false
 
   init {
@@ -68,6 +73,7 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
       subscribe(LatexSettingsListener.TOPIC, LatexSettingsListener {
         sendTheme()
         sendCompileState()
+        sendLiveState()
       })
     }
     project.messageBus.connect(this).apply {
@@ -79,6 +85,10 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
         }
       })
       subscribe(LatexDiagnosticsListener.TOPIC, LatexDiagnosticsListener { if (it == main) sendLog() })
+    }
+    // A hidden pane gets no Live source, so catch up when it shows again.
+    component.addHierarchyListener { event ->
+      if (event.changeFlags and HierarchyEvent.SHOWING_CHANGED.toLong() != 0L && component.isShowing) service.updateLiveSource(main)
     }
     service.editorOpened(main, this)
   }
@@ -124,6 +134,8 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
         latexZoomJson(settings().previewZoom)?.let { execute("setZoom($it)") }
         sendCompileState()
         sendLog()
+        liveSent = null
+        sendLiveState()
         if (logsRequested) execute("showLogs(true)")
         logsRequested = false
         pdfChanged()
@@ -150,12 +162,25 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
       is LatexViewerMessage.SetInvertPages -> updateSettings { it.invertPdfInDarkTheme = message.value }
       is LatexViewerMessage.OpenSource -> service.openSource(message.file, message.line)
       is LatexViewerMessage.ZoomChanged -> settings().previewZoom = message.zoom
+      is LatexViewerMessage.ShowLive -> execute("showLive(${message.value})")
     }
   }
 
   /** Called on the EDT. */
   fun showLogs() {
     if (page.isReady) execute("showLogs(true)") else logsRequested = true
+  }
+
+  /** Called on the EDT. Whether this pane shows a ready page that takes Live sources. */
+  fun wantsLiveSource(): Boolean = !disposed && page.isReady && component.isShowing && liveRenderingEnabled()
+
+  /** Called on the EDT with the source from [LatexPreviewService.updateLiveSource]. */
+  fun setLiveSource(text: String) {
+    val source = buildJsonObject {
+      put("text", text)
+      put("version", ++liveVersion)
+    }
+    execute("setLiveSource($source)")
   }
 
   /** Called on the EDT when the service has a new PDF version for this project. */
@@ -188,6 +213,17 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
       put("compileOnSave", settings().compileOnSave)
     }
     execute("setCompileState($state)")
+  }
+
+  /** Opens the Live view with a fresh source when live rendering turns on, and returns to the PDF when it turns off. */
+  private fun sendLiveState() {
+    if (disposed || !page.isReady) return
+    val enabled = liveRenderingEnabled()
+    if (enabled == liveSent) return
+    liveSent = enabled
+    execute("setLiveAvailable($enabled)")
+    execute("showLive($enabled)")
+    if (enabled) service.updateLiveSource(main)
   }
 
   private fun sendLog() {

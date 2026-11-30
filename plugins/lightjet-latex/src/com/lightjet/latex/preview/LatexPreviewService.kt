@@ -3,6 +3,7 @@ package com.lightjet.latex.preview
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
@@ -26,10 +27,12 @@ import com.lightjet.latex.LatexCompileResult
 import com.lightjet.latex.LatexCompileService
 import com.lightjet.latex.LatexProjectsService
 import com.lightjet.latex.defaultLatexProjectName
+import com.lightjet.latex.liveLatexSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
@@ -66,6 +69,8 @@ internal class LatexPreviewService(private val project: Project, private val sco
     // EDT only: a scroll or the log view requested before a pane has initialized.
     var pendingScroll: LatexScrollTarget? = null
     var pendingLogs = false
+    // EDT only: the latest Live source request, so an older one finishing later is dropped.
+    var liveRequest = 0L
   }
 
   private val previews = ConcurrentHashMap<Path, Preview>()
@@ -156,6 +161,21 @@ internal class LatexPreviewService(private val project: Project, private val sco
         NotificationGroupManager.getInstance().getNotificationGroup("LightJet LaTeX")
           .createNotification(LatexBundle.message("preview.download.failed", target, e.localizedMessage.orEmpty()), NotificationType.ERROR)
           .notify(project)
+      }
+    }
+  }
+
+  /** Sends the current source of [main] to its showing Live previews. Does nothing without one. */
+  @RequiresEdt
+  fun updateLiveSource(main: Path) {
+    val preview = previews[normalize(main)] ?: return
+    if (synchronized(preview) { preview.editors.none { it.wantsLiveSource() } }) return
+    val request = ++preview.liveRequest
+    scope.launch {
+      val text = readAction { liveLatexSource(preview.main) } ?: return@launch
+      withContext(Dispatchers.EDT) {
+        if (request != preview.liveRequest) return@withContext
+        synchronized(preview) { preview.editors.filter { it.wantsLiveSource() } }.forEach { it.setLiveSource(text) }
       }
     }
   }

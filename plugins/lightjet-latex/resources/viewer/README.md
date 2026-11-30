@@ -15,11 +15,12 @@ The Live preview uses the browser module and layout CSS from `latex.js@0.13.1` u
 - `window.lightjetViewer.showLogs(open)` switches between the pages and the log view. The PDF stays loaded and keeps its position.
 - `window.lightjetViewer.setLiveSource({ text, version })` submits LaTeX source. Use monotonically increasing numeric versions per preview tab. The viewer discards older versions and renders the latest source at most once per animation frame. It keeps the fractional scroll position and displays parse errors above the last successful render.
 - `window.lightjetViewer.showLive(open)` switches to the Live preview or returns to the PDF. Opening Live closes Logs and opening Logs closes Live. Closing a hidden view has no effect. The viewer loads the Live assets on the first open or source submission.
+- `window.lightjetViewer.setLiveAvailable(available)` shows or hides the Live toggle in the toolbar (hidden by default). It does not switch views; call `showLive` for that.
 - `window.lightjetViewer.setLabels({ key: text, ... })` replaces user-visible strings; unknown keys are ignored. Keys and English defaults are in the `labels` object in `viewer.mjs`.
 
 The source preparation keeps `article`, `book`, and `report` classes, maps other classes to `article`, and wraps fragments in a LaTeX document. It filters package declarations through a small allowlist and skips simple unsupported preamble settings and macro definitions. Commands from omitted packages may still cause a parse error when used in the document body.
 
-The toolbar has Recompile (with a menu for "Compile on save" and "Stop compilation"), Logs with an error or warning count, Download PDF, a page-inversion toggle in the dark theme, previous and next page, a page number field, and zoom out, zoom in and a zoom menu. Cmd/Ctrl with `+`, `-` and `0` (fit width) zoom while the pages are shown. Zooming keeps the reading position and re-renders only the visible pages and their neighbors.
+The toolbar has Recompile (with a menu for "Compile on save" and "Stop compilation"), Logs with an error or warning count, the Live toggle while `setLiveAvailable(true)` is in effect (pressed while the Live view shows), Download PDF, a page-inversion toggle in the dark theme, previous and next page, a page number field, and zoom out, zoom in and a zoom menu. Cmd/Ctrl with `+`, `-` and `0` (fit width) zoom while the pages are shown. Zooming keeps the reading position and re-renders only the visible pages and their neighbors.
 
 Page numbers are 1-based. SyncTeX coordinates are PDF big points (1/72 inch) from the unrotated page's top-left, right and down. The viewer accounts for PDF rotation and display scale. Device pixel ratio affects only the canvas resolution.
 
@@ -33,6 +34,7 @@ Install `window.lightjetBridge.post(json)` before the module runs, or check for 
 - `{type:"error", message}` on a failed load or render
 - `{type:"liveRendered", version, ms}` when the source replaces the previous Live render, with elapsed milliseconds
 - `{type:"liveError", version, message, line}` on a failed Live render, where `line` is 1-based when supplied by the parser and null otherwise
+- `{type:"showLive", value}` from the Live toggle, with `true` to open the Live view and `false` to return to the PDF. The page does not switch by itself; the host answers with `showLive(value)`.
 - `{type:"recompile"}`, `{type:"stopCompile"}` and `{type:"download"}` from the toolbar
 - `{type:"setCompileOnSave", value}` and `{type:"setInvertPages", value}` when the user toggles them; the page applies the new state right away
 - `{type:"openSource", file, line}` from a log entry's go-to-source button, with the entry's `file` and `line`
