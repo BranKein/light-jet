@@ -1,5 +1,6 @@
 package com.lightjet.t3code
 
+import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.Disposer
@@ -17,9 +18,11 @@ import org.cef.browser.CefFrame
 import org.cef.callback.CefMediaAccessCallback
 import org.cef.callback.CefMediaAccessCallback.MediaPermissionFlags
 import org.cef.handler.CefDisplayHandlerAdapter
+import org.cef.handler.CefLifeSpanHandlerAdapter
 import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefPermissionHandler
+import org.cef.handler.CefRequestHandlerAdapter
 import org.cef.network.CefRequest
 import java.awt.Cursor
 import java.awt.event.FocusAdapter
@@ -104,6 +107,21 @@ internal class T3CodeBrowser(
         if (frame.isMain && errorCode != CefLoadHandler.ErrorCode.ERR_ABORTED) scope.launch { pageLoaded(false) }
       }
     })
+    // Like the T3 desktop app, web links open in the default browser instead of a CEF window or this view.
+    view.jbCefClient.addLifeSpanHandler(object : CefLifeSpanHandlerAdapter() {
+      override fun onBeforePopup(browser: CefBrowser, frame: CefFrame, targetUrl: String?, targetFrameName: String?): Boolean {
+        if (targetUrl != null && isWebLink(targetUrl)) BrowserUtil.browse(targetUrl)
+        return true
+      }
+    }, view.cefBrowser)
+    view.jbCefClient.addRequestHandler(object : CefRequestHandlerAdapter() {
+      override fun onBeforeBrowse(browser: CefBrowser, frame: CefFrame, request: CefRequest, userGesture: Boolean, isRedirect: Boolean): Boolean {
+        val url = request.url ?: return false
+        if (!frame.isMain || !userGesture || isRedirect || isT3Origin(url) || !isWebLink(url)) return false
+        BrowserUtil.browse(url)
+        return true
+      }
+    }, view.cefBrowser)
     // Voice input in T3 needs the microphone. Grant audio capture only to the T3 page itself.
     view.jbCefClient.addPermissionHandler(object : CefPermissionHandler {
       override fun onRequestMediaAccessPermission(
@@ -166,6 +184,8 @@ internal class T3CodeBrowser(
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     return uri.scheme == baseUrl.scheme && uri.host == baseUrl.host && uri.port == baseUrl.port
   }
+
+  private fun isWebLink(url: String): Boolean = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
 
   companion object {
     private val REFRESH_INTERVAL_NANOS = 2.seconds.inWholeNanoseconds
