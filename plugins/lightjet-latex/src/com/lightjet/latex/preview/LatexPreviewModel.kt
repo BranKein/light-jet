@@ -1,17 +1,23 @@
 package com.lightjet.latex.preview
 
 import com.intellij.ui.ColorUtil
+import com.lightjet.latex.LatexCompileResult
+import com.lightjet.latex.LatexLogProblem
 import com.lightjet.latex.latexOutputDir
 import com.lightjet.latex.latexPathKey
+import com.lightjet.latex.status
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.awt.Color
 import java.nio.file.Path
 
@@ -38,30 +44,110 @@ internal data class LatexScrollTarget(val page: Int, val x: Double, val y: Doubl
   fun call(): String = "scrollTo($page, $x, $y, $w, $h)"
 }
 
-internal data class LatexPreviewTheme(val dark: Boolean, val invertPages: Boolean, val background: String) {
+/** [font] is a CSS font-family list. */
+internal data class LatexPreviewTheme(
+  val dark: Boolean,
+  val invertPages: Boolean,
+  val background: String,
+  val foreground: String,
+  val accent: String,
+  val font: String,
+) {
   fun toJson(): String = buildJsonObject {
     put("dark", dark)
     put("invertPages", invertPages)
     put("background", background)
+    put("foreground", foreground)
+    put("accent", accent)
+    put("font", font)
   }.toString()
 
   companion object {
-    fun of(dark: Boolean, invertInDarkTheme: Boolean, background: Color): LatexPreviewTheme =
-      LatexPreviewTheme(dark, dark && invertInDarkTheme, "#${ColorUtil.toHex(background)}")
+    fun of(
+      dark: Boolean,
+      invertInDarkTheme: Boolean,
+      background: Color,
+      foreground: Color,
+      accent: Color,
+      fontFamily: String,
+    ): LatexPreviewTheme = LatexPreviewTheme(
+      dark, dark && invertInDarkTheme, cssColor(background), cssColor(foreground), cssColor(accent), cssFontFamily(fontFamily),
+    )
+
+    private fun cssColor(color: Color): String = "#${ColorUtil.toHex(color)}"
+
+    private fun cssFontFamily(family: String): String =
+      "\"${family.replace("\\", "\\\\").replace("\"", "\\\"")}\", system-ui, sans-serif"
   }
 }
+
+private val zoomModes = setOf("fit-width", "fit-page")
+
+/** The viewer's `setZoom` argument for a saved zoom, or null when nothing valid is saved. */
+internal fun latexZoomJson(saved: String?): String? {
+  if (saved in zoomModes) return JsonPrimitive(saved).toString()
+  val scale = saved?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 } ?: return null
+  return JsonPrimitive(scale).toString()
+}
+
+internal enum class LatexLogSeverity(val id: String) {
+  ERROR("error"),
+  WARNING("warning"),
+  INFO("info"),
+}
+
+/** [line] is 1-based. */
+internal data class LatexLogEntry(val severity: LatexLogSeverity, val message: String, val file: String?, val line: Int?)
+
+/** The compiler problems, led by the status when it explains the result better than the problems do. */
+internal fun latexLogEntries(result: LatexCompileResult, problems: List<LatexLogProblem>): List<LatexLogEntry> {
+  val entries = problems.map {
+    LatexLogEntry(if (it.isError) LatexLogSeverity.ERROR else LatexLogSeverity.WARNING, it.message, it.file.toString(), it.line + 1)
+  }
+  val status = when {
+    result.cancelled -> LatexLogEntry(LatexLogSeverity.INFO, result.status(), null, null)
+    !result.success && entries.none { it.severity == LatexLogSeverity.ERROR } -> LatexLogEntry(LatexLogSeverity.ERROR, result.status(), null, null)
+    else -> null
+  }
+  return listOfNotNull(status) + entries
+}
+
+/** The viewer's `setLog` argument. */
+internal fun latexLogJson(entries: List<LatexLogEntry>, raw: String): String = buildJsonObject {
+  putJsonArray("entries") {
+    for (entry in entries) {
+      addJsonObject {
+        put("severity", entry.severity.id)
+        put("message", entry.message)
+        put("file", entry.file)
+        put("line", entry.line)
+      }
+    }
+  }
+  put("raw", raw)
+}.toString()
 
 internal sealed interface LatexViewerMessage {
   data object Ready : LatexViewerMessage
   data class Rendered(val version: Long, val ms: Long) : LatexViewerMessage
   data class DoubleClicked(val page: Int, val x: Double, val y: Double, val word: String) : LatexViewerMessage
   data class Error(val message: String) : LatexViewerMessage
+  data object Recompile : LatexViewerMessage
+  data object StopCompile : LatexViewerMessage
+  data object Download : LatexViewerMessage
+  data class SetCompileOnSave(val value: Boolean) : LatexViewerMessage
+  data class SetInvertPages(val value: Boolean) : LatexViewerMessage
+  /** [line] is 1-based. */
+  data class OpenSource(val file: String, val line: Int?) : LatexViewerMessage
+  /** [zoom] is saved as is and restored with [latexZoomJson]. */
+  data class ZoomChanged(val zoom: String) : LatexViewerMessage
 }
 
 internal fun parseLatexViewerMessage(json: String): LatexViewerMessage? {
   val message = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return null
   fun field(key: String): JsonPrimitive? = message[key] as? JsonPrimitive
   fun number(key: String): JsonPrimitive? = field(key)?.takeUnless { it.isString }
+  fun string(key: String): String? = field(key)?.takeIf { it.isString }?.content
   return when (field("type")?.contentOrNull) {
     "ready" -> LatexViewerMessage.Ready
     "rendered" -> LatexViewerMessage.Rendered(number("version")?.longOrNull ?: return null, number("ms")?.longOrNull ?: 0)
@@ -72,6 +158,18 @@ internal fun parseLatexViewerMessage(json: String): LatexViewerMessage? {
       field("word")?.contentOrNull.orEmpty(),
     )
     "error" -> LatexViewerMessage.Error(field("message")?.contentOrNull.orEmpty())
+    "recompile" -> LatexViewerMessage.Recompile
+    "stopCompile" -> LatexViewerMessage.StopCompile
+    "download" -> LatexViewerMessage.Download
+    "setCompileOnSave" -> LatexViewerMessage.SetCompileOnSave(number("value")?.booleanOrNull ?: return null)
+    "setInvertPages" -> LatexViewerMessage.SetInvertPages(number("value")?.booleanOrNull ?: return null)
+    "openSource" -> LatexViewerMessage.OpenSource(string("file") ?: return null, number("line")?.intOrNull?.takeIf { it > 0 })
+    "zoomChanged" -> {
+      val zoom = string("zoom")?.takeIf { it in zoomModes }
+                 ?: number("zoom")?.doubleOrNull?.takeIf { it.isFinite() && it > 0 }?.toString()
+                 ?: return null
+      LatexViewerMessage.ZoomChanged(zoom)
+    }
     else -> null
   }
 }

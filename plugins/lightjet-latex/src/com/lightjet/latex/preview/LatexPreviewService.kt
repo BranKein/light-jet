@@ -1,25 +1,37 @@
 package com.lightjet.latex.preview
 
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.thisLogger
+import com.intellij.openapi.fileChooser.FileChooserFactory
+import com.intellij.openapi.fileChooser.FileSaverDescriptor
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.ex.FileEditorManagerEx
 import com.intellij.openapi.fileEditor.ex.FileEditorOpenRequest
 import com.intellij.openapi.fileEditor.TextEditorWithPreview
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.io.FileUtil
 import com.intellij.openapi.vfs.LocalFileSystem
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.util.concurrency.annotations.RequiresEdt
 import com.intellij.util.messages.Topic
+import com.lightjet.latex.LatexBundle
 import com.lightjet.latex.LatexCompileListener
 import com.lightjet.latex.LatexCompileResult
 import com.lightjet.latex.LatexCompileService
+import com.lightjet.latex.LatexProjectsService
+import com.lightjet.latex.defaultLatexProjectName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -50,8 +62,9 @@ internal class LatexPreviewService(private val project: Project, private val sco
     var synctexPath: Path? = null
     var loading: Job? = null
 
-    // EDT only: a scroll requested before a pane has initialized.
+    // EDT only: a scroll or the log view requested before a pane has initialized.
     var pendingScroll: LatexScrollTarget? = null
+    var pendingLogs = false
   }
 
   private val previews = ConcurrentHashMap<Path, Preview>()
@@ -63,15 +76,78 @@ internal class LatexPreviewService(private val project: Project, private val sco
     })
   }
 
+  /** Returns whether [main] now has a preview pane. */
   @RequiresEdt
-  fun open(main: Path, focus: Boolean = true) {
-    val file = LocalFileSystem.getInstance().findFileByNioFile(normalize(main)) ?: return
+  fun open(main: Path, focus: Boolean = true): Boolean {
+    val file = LocalFileSystem.getInstance().findFileByNioFile(normalize(main)) ?: return false
     val manager = FileEditorManagerEx.getInstanceEx(project)
     val composite = manager.openFile(file, FileEditorOpenRequest(reuseOpen = true, requestFocus = focus, selectAsCurrent = focus))
-    val editor = composite.allEditors.filterIsInstance<LatexSplitEditor>().firstOrNull() ?: return
+    val editor = composite.allEditors.filterIsInstance<LatexSplitEditor>().firstOrNull() ?: return false
     when (editor.getLayout()) {
       TextEditorWithPreview.Layout.SHOW_EDITOR, null -> editor.setLayout(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
       else -> Unit
+    }
+    return true
+  }
+
+  /** Opens the preview of [main] with its log view. */
+  @RequiresEdt
+  fun showLogs(main: Path) {
+    if (!open(main)) return
+    val preview = preview(main)
+    val editors = synchronized(preview) { preview.editors.toList() }
+    if (editors.isEmpty()) preview.pendingLogs = true
+    else editors.forEach { it.showLogs() }
+  }
+
+  /** Opens [file] at the 1-based [line] in a text editor, showing the editor half of a preview split. */
+  @RequiresEdt
+  fun openSource(file: String, line: Int?) {
+    val path = try {
+      Path.of(file)
+    }
+    catch (_: InvalidPathException) {
+      return
+    }
+    val virtualFile = LocalFileSystem.getInstance().findFileByNioFile(path) ?: return
+    val descriptor = if (line == null) OpenFileDescriptor(project, virtualFile) else OpenFileDescriptor(project, virtualFile, line - 1, 0)
+    showEditor(virtualFile)
+    descriptor.navigate(true)
+    // The file may have opened just now, with a remembered preview-only layout.
+    if (showEditor(virtualFile)) descriptor.navigate(true)
+  }
+
+  private fun showEditor(file: VirtualFile): Boolean {
+    var changed = false
+    for (editor in FileEditorManager.getInstance(project).getEditors(file).filterIsInstance<LatexSplitEditor>()) {
+      if (editor.getLayout() == TextEditorWithPreview.Layout.SHOW_PREVIEW) {
+        editor.setLayout(TextEditorWithPreview.Layout.SHOW_EDITOR_AND_PREVIEW)
+        changed = true
+      }
+    }
+    return changed
+  }
+
+  /** Asks where to save the PDF shown in the preview of [main] and writes it there. */
+  @RequiresEdt
+  fun download(main: Path) {
+    val bytes = pdf(main)?.bytes ?: return
+    val name = project.service<LatexProjectsService>().projects().firstOrNull { it.main == normalize(main) }?.name
+               ?: defaultLatexProjectName(main)
+    val descriptor = FileSaverDescriptor(LatexBundle.message("preview.download.title"), LatexBundle.message("preview.download.description"), "pdf")
+    val target = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project)
+                   .save(null as Path?, "${FileUtil.sanitizeFileName(name, false)}.pdf")?.file?.toPath() ?: return
+    scope.launch(Dispatchers.IO) {
+      try {
+        Files.write(target, bytes)
+        LocalFileSystem.getInstance().refreshNioFiles(listOf(target))
+      }
+      catch (e: IOException) {
+        thisLogger().info("Could not save $target", e)
+        NotificationGroupManager.getInstance().getNotificationGroup("LightJet LaTeX")
+          .createNotification(LatexBundle.message("preview.download.failed", target, e.localizedMessage.orEmpty()), NotificationType.ERROR)
+          .notify(project)
+      }
     }
   }
 
@@ -108,6 +184,8 @@ internal class LatexPreviewService(private val project: Project, private val sco
     }
     preview.pendingScroll?.let(editor::scrollTo)
     preview.pendingScroll = null
+    if (preview.pendingLogs) editor.showLogs()
+    preview.pendingLogs = false
     if (load) synchronized(preview) { preview.loading = scope.launch(Dispatchers.IO) { loadFromDisk(preview) } }
   }
 
@@ -121,6 +199,7 @@ internal class LatexPreviewService(private val project: Project, private val sco
         preview.loading = null
         preview.pdf = null
         preview.pendingScroll = null
+        preview.pendingLogs = false
       }
     }
   }
