@@ -1,5 +1,7 @@
 package com.lightjet.latex.preview
 
+import com.intellij.openapi.application.PathManager
+import com.lightjet.latex.latexOutputDir
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -109,8 +111,13 @@ class LatexPreviewModelTest {
   }
 
   @Test
-  fun `output files sit in the out folder`() {
-    assertEquals(main.resolveSibling("out").resolve("main.pdf"), latexOutput(main, "pdf"))
-    assertEquals(main.resolveSibling("out").resolve("main.synctex.gz"), latexOutput(main, "synctex.gz"))
+  fun `each main has its own output directory under the IDE system directory`() {
+    val directory = latexOutputDir(main)
+    assertEquals(PathManager.getSystemDir().resolve("lightjet-latex/out/${latexPreviewKey(main)}"), directory)
+    assertTrue(directory.isAbsolute)
+    assertEquals(directory, latexOutputDir(main.parent.resolve("../thesis/./main.tex")))
+    assertNotEquals(directory, latexOutputDir(main.resolveSibling("paper.tex")))
+    assertEquals(directory.resolve("main.pdf"), latexOutput(main, "pdf"))
+    assertEquals(directory.resolve("main.synctex.gz"), latexOutput(main, "synctex.gz"))
   }
 }

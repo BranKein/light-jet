@@ -7,7 +7,6 @@ internal data class LatexPdfProject(
   val main: Path,
   val name: String,
   val compilerOverride: LatexCompiler?,
-  val hidden: Boolean,
 )
 
 internal enum class LatexReferenceKind(val extension: String) {

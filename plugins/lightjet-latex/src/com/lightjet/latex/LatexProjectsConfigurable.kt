@@ -34,12 +34,10 @@ internal class LatexProjectsConfigurable(private val project: Project) : Searcha
       accessibleContext.accessibleName = displayName
     }
     fun selection() = model.rows.getOrNull(table.selectedRow)
-    val editor = LatexProjectEditor(project, ::selection) {
-      model.replace(projects.projects(), !model.showHidden)
-    }
+    val editor = LatexProjectEditor(project, ::selection)
     fun refresh() {
       val main = selection()?.main
-      model.replace(projects.projects(), editor.showHidden.isSelected)
+      model.replace(projects.projects())
       val row = model.rows.indexOfFirst { it.main == main }
       if (row >= 0) table.setRowSelectionInterval(row, row)
       editor.updateButtons()
@@ -56,9 +54,7 @@ internal class LatexProjectsConfigurable(private val project: Project) : Searcha
       add(JPanel(FlowLayout(FlowLayout.LEADING)).apply {
         add(editor.rename)
         add(editor.compiler)
-        add(editor.hide)
         add(editor.add)
-        add(editor.showHidden)
       }, BorderLayout.NORTH)
       add(JBScrollPane(table), BorderLayout.CENTER)
     }
@@ -72,13 +68,10 @@ internal class LatexProjectsConfigurable(private val project: Project) : Searcha
   private class ProjectsTableModel : AbstractTableModel() {
     var rows: List<LatexPdfProject> = emptyList()
       private set
-    var showHidden = false
-      private set
-    private val columns = listOf("projects.column.name", "projects.column.main", "projects.column.compiler", "projects.column.visibility")
+    private val columns = listOf("projects.column.name", "projects.column.main", "projects.column.compiler")
 
-    fun replace(projects: List<LatexPdfProject>, showHidden: Boolean) {
-      this.showHidden = showHidden
-      rows = if (showHidden) projects else projects.filterNot { it.hidden }
+    fun replace(projects: List<LatexPdfProject>) {
+      rows = projects
       fireTableDataChanged()
     }
 
@@ -91,7 +84,7 @@ internal class LatexProjectsConfigurable(private val project: Project) : Searcha
         0 -> entry.name
         1 -> entry.main.toString()
         2 -> entry.compilerOverride?.displayName ?: LatexBundle.message("projects.compiler.default")
-        else -> LatexBundle.message(if (entry.hidden) "projects.visibility.hidden" else "projects.visibility.visible")
+        else -> error("Unknown projects column: $columnIndex")
       }
     }
   }

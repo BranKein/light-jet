@@ -40,7 +40,7 @@ internal class LatexProjectsPanel(
   private val diagnostics = project.service<LatexDiagnostics>()
   val projectsList = JBList<LatexPdfProject>()
   private val problemsList = JBList<LatexLogProblem>()
-  private val editor = LatexProjectEditor(project, { projectsList.selectedValue }, ::refresh)
+  private val editor = LatexProjectEditor(project) { projectsList.selectedValue }
   private var refreshing = false
   private val compile = JButton(LatexBundle.message("projects.compile")).apply {
     addActionListener {
@@ -97,11 +97,9 @@ internal class LatexProjectsPanel(
       })
       add(JPanel(FlowLayout(FlowLayout.LEADING)).apply {
         add(editor.compiler)
-        add(editor.hide)
       })
       add(JPanel(FlowLayout(FlowLayout.LEADING)).apply {
         add(editor.add)
-        add(editor.showHidden)
       })
     }, BorderLayout.NORTH)
     add(JBSplitter(true, 0.65f).apply {
@@ -129,7 +127,7 @@ internal class LatexProjectsPanel(
 
   private fun refresh() {
     val main = projectsList.selectedValue?.main
-    val rows = projects.projects().filter { editor.showHidden.isSelected || !it.hidden }
+    val rows = projects.projects()
     refreshing = true
     try {
       projectsList.setListData(rows.toTypedArray())
@@ -166,7 +164,6 @@ internal class LatexProjectsPanel(
     ) {
       val entry = value ?: return
       append(entry.name)
-      if (entry.hidden) append(LatexBundle.message("projects.row.hidden"), SimpleTextAttributes.GRAYED_ATTRIBUTES)
       val report = diagnostics.report(entry.main) ?: return
       val seconds = report.result.durationMs / 1000.0
       val status = if (report.result.success) LatexBundle.message("projects.row.success", seconds)
