@@ -8,6 +8,98 @@
   <script type="module" src="./viewer.mjs"></script>
 </head>
 <body>
-  <main id="viewer"></main>
+  <svg class="icons" aria-hidden="true">
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54"/><path d="M13 2.5v3h-3"/></symbol>
+    <symbol id="i-spinner" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" opacity=".35"/><path d="M13.5 8A5.5 5.5 0 0 0 8 2.5"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 16 16"><path d="m4.5 10 3.5-3.5 3.5 3.5"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="m6.5 4.5 3.5 3.5-3.5 3.5"/></symbol>
+    <symbol id="i-log" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 16 16"><path d="M13 8H3.5M7.5 4l-4 4 4 4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 16 16"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10"/></symbol>
+    <symbol id="i-invert" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 16 16"><path d="M4 8h8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M4 8h8M8 4v8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-source" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v4h-9v-9h4"/></symbol>
+  </svg>
+
+  <header class="toolbar" role="toolbar">
+    <div class="group">
+      <div class="split menu-anchor">
+        <button type="button" id="recompile" class="primary">
+          <svg class="icon idle-icon"><use href="#i-refresh"/></svg>
+          <svg class="icon spinner"><use href="#i-spinner"/></svg>
+          <span id="recompile-label"></span>
+        </button>
+        <button type="button" id="compile-menu-button" class="primary arrow" aria-haspopup="menu" aria-expanded="false" aria-controls="compile-menu" data-title="compileOptions">
+          <svg class="icon"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div id="compile-menu" class="menu" role="menu" hidden>
+          <button type="button" id="compile-on-save" role="menuitemcheckbox" aria-checked="false">
+            <svg class="icon check"><use href="#i-check"/></svg><span data-label="compileOnSave"></span>
+          </button>
+          <button type="button" id="stop-compile" role="menuitem">
+            <svg class="icon"><use href="#i-stop"/></svg><span data-label="stopCompilation"></span>
+          </button>
+        </div>
+      </div>
+      <button type="button" id="logs" class="text-button">
+        <svg class="icon"><use href="#i-log"/></svg><span class="label" data-label="logs"></span><span id="log-badge" class="badge" hidden></span>
+      </button>
+      <button type="button" id="back" class="text-button" hidden>
+        <svg class="icon"><use href="#i-back"/></svg><span class="label" data-label="backToPdf"></span>
+      </button>
+      <button type="button" id="download" class="icon-button" data-title="download" disabled>
+        <svg class="icon"><use href="#i-download"/></svg>
+      </button>
+    </div>
+    <div class="group pdf-controls">
+      <button type="button" id="invert" class="icon-button" data-title="invertPages" aria-pressed="false">
+        <svg class="icon"><use href="#i-invert"/></svg>
+      </button>
+      <span class="separator dark-only"></span>
+      <button type="button" id="previous-page" class="icon-button" data-title="previousPage" disabled>
+        <svg class="icon"><use href="#i-chevron-up"/></svg>
+      </button>
+      <button type="button" id="next-page" class="icon-button" data-title="nextPage" disabled>
+        <svg class="icon"><use href="#i-chevron-down"/></svg>
+      </button>
+      <span class="page-number">
+        <input id="page-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-title="pageNumber" disabled>
+        <span id="page-count">/ 0</span>
+      </span>
+      <span class="separator"></span>
+      <button type="button" id="zoom-out" class="icon-button narrow-hide" data-title="zoomOut" disabled>
+        <svg class="icon"><use href="#i-minus"/></svg>
+      </button>
+      <button type="button" id="zoom-in" class="icon-button narrow-hide" data-title="zoomIn" disabled>
+        <svg class="icon"><use href="#i-plus"/></svg>
+      </button>
+      <div class="menu-anchor">
+        <button type="button" id="zoom-menu-button" class="text-button zoom-button" aria-haspopup="menu" aria-expanded="false" aria-controls="zoom-menu" data-title="zoom" disabled>
+          <span id="zoom-label">100%</span><svg class="icon"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div id="zoom-menu" class="menu align-end" role="menu" hidden></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <main id="viewer"></main>
+    <section id="logs-view" class="logs-view" hidden>
+      <div class="log-tabs" role="tablist"></div>
+      <div class="log-list"></div>
+      <p class="log-empty" hidden></p>
+      <div class="log-card raw-card" hidden>
+        <button type="button" class="log-card-header" aria-expanded="false">
+          <svg class="icon chevron"><use href="#i-chevron-right"/></svg>
+          <span class="log-text"><span class="log-title" data-label="rawLogs"></span></span>
+        </button>
+        <pre class="raw-log" hidden></pre>
+      </div>
+    </section>
+  </div>
 </body>
 </html>

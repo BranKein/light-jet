@@ -32,6 +32,10 @@ export function fitWidthScale(availableWidth, pageWidth) {
   return Math.max(1, availableWidth) / pageWidth;
 }
 
+export function fitPageScale(availableWidth, availableHeight, pageWidth, pageHeight) {
+  return Math.min(fitWidthScale(availableWidth, pageWidth), Math.max(1, availableHeight) / pageHeight);
+}
+
 function firstPageEndingAfter(pages, offset) {
   let start = 0;
   let end = pages.length;
@@ -59,6 +63,22 @@ export function restorePosition(pages, position, maxScrollTop) {
   if (position.atStart) return 0;
   const page = pages[Math.min(position.index, pages.length - 1)];
   return Math.min(maxScrollTop, page.top + page.height * position.fraction);
+}
+
+// The page with the largest visible height; the first one wins a tie, so a page scrolled to the top is current.
+export function currentPageIndex(pages, scrollTop, height) {
+  const { start, end } = visibleRange(pages, scrollTop, height);
+  let best = Math.min(start, pages.length - 1);
+  let bestHeight = -Infinity;
+  for (let index = start; index < end; index++) {
+    const { top, height: pageHeight } = pages[index];
+    const shown = Math.min(top + pageHeight, scrollTop + height) - Math.max(top, scrollTop);
+    if (shown > bestHeight + 0.5) {
+      best = index;
+      bestHeight = shown;
+    }
+  }
+  return best;
 }
 
 export function visibleRange(pages, scrollTop, height) {

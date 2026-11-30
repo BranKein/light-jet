@@ -3,12 +3,16 @@ import {
   canvasDimensions,
   capturePosition,
   clientPointToPdf,
+  currentPageIndex,
+  fitPageScale,
   fitWidthScale,
   pdfBoxToPage,
   renderRange,
   restorePosition,
   visibleRange,
 } from "./geometry.mjs";
+import { createLogView, icon } from "./logs.mjs";
+import { clampZoom, CSS_UNITS, logBadge, MAX_ZOOM, MIN_ZOOM, parsePageInput, parseZoom, stepZoom, ZOOM_MENU, zoomPercent } from "./toolbar.mjs";
 
 // CID fonts without a ToUnicode map (e.g. Hangul from XeTeX) need the Adobe CMaps to load.
 const CMAP_URL = new URL("./pdfjs/cmaps/", import.meta.url).href;
@@ -23,8 +27,10 @@ const zoomStep = 1.2;
 let active;
 let pending;
 let firstScroll;
-let fitWidth = true;
+let zoomMode = "fit-width";
+let zoomNotice;
 let resizeFrame;
+let pageFrame;
 let retiring = Promise.resolve();
 
 function post(message) {
@@ -64,6 +70,7 @@ class DocumentLayer {
   controller = new AbortController();
   scale = 0;
   widestPage = 0;
+  tallestPage = 0;
 
   constructor(version) {
     this.version = version;
@@ -102,14 +109,18 @@ class DocumentLayer {
       placeholders.append(placeholder);
       this.pages.push({ proxy, unitViewport, placeholder });
       this.widestPage = Math.max(this.widestPage, unitViewport.width);
+      this.tallestPage = Math.max(this.tallestPage, unitViewport.height);
     }
     if (this.pages.length === 0) throw new Error("The PDF has no pages.");
     this.stack.append(placeholders);
     viewer.append(this.scroller);
   }
 
-  get fittedScale() {
-    return fitWidthScale(this.scroller.clientWidth - 2 * pageGap, this.widestPage);
+  scaleFor(mode) {
+    const width = this.scroller.clientWidth - 2 * pageGap;
+    if (mode === "fit-width") return fitWidthScale(width, this.widestPage);
+    if (mode === "fit-page") return fitPageScale(width, this.scroller.clientHeight - 2 * pageGap, this.widestPage, this.tallestPage);
+    return mode * CSS_UNITS;
   }
 
   layout(scale) {
@@ -229,6 +240,7 @@ class DocumentLayer {
     const signal = this.controller.signal;
     this.scroller.addEventListener("dblclick", handleDoubleClick, { signal });
     this.scroller.addEventListener("scroll", syncPending, { passive: true, signal });
+    this.scroller.addEventListener("scroll", schedulePageUpdate, { passive: true, signal });
     this.observer = new IntersectionObserver(() => this.updateWindow(), { root: this.scroller });
     for (const { placeholder } of this.pages) this.observer.observe(placeholder);
     this.updateWindow();
@@ -312,7 +324,7 @@ function failSwap(layer, error) {
 
 function syncPending() {
   if (!pending?.scroller.isConnected) return;
-  pending.layout(active?.scale ?? pending.fittedScale);
+  pending.layout(active?.scale ?? pending.scaleFor(zoomMode));
   if (active) pending.restore(active.position(), active.scroller.scrollLeft);
   else if (firstScroll) pending.navigate(firstScroll, false);
   pending.keep(pending.visible());
@@ -350,6 +362,7 @@ async function prepareSwap(layer, url, started) {
     retire(previous);
     layer.activate();
     if (restoreFocus) layer.scroller.focus({ preventScroll: true });
+    updateDocumentControls();
     post({ type: "rendered", version: layer.version, ms: Math.round(performance.now() - started) });
   }
 }
@@ -377,15 +390,20 @@ function scrollTo(page, x, y, w, h) {
   else {
     active.navigate(target, true);
     active.updateWindow();
+    updatePageControls();
   }
   syncPending();
 }
 
-function setTheme({ dark, invertPages, background }) {
+const themeProperties = { background: "--viewer-background", foreground: "--viewer-foreground", accent: "--viewer-accent", font: "--viewer-font" };
+
+function setTheme({ dark, invertPages, ...colors }) {
   root.toggleAttribute("data-dark", Boolean(dark));
-  root.toggleAttribute("data-invert", Boolean(invertPages));
-  if (background) root.style.setProperty("--viewer-background", background);
-  else root.style.removeProperty("--viewer-background");
+  setInvert(Boolean(invertPages));
+  for (const [key, property] of Object.entries(themeProperties)) {
+    if (typeof colors[key] === "string" && colors[key]) root.style.setProperty(property, colors[key]);
+    else root.style.removeProperty(property);
+  }
 }
 
 function handleDoubleClick(event) {
@@ -405,34 +423,55 @@ function setScale(scale) {
   active.restore(position, left * scale / position.scale);
   active.updateWindow();
   syncPending();
+  updateZoomControls();
+  updatePageControls();
 }
 
-function zoom(multiplier) {
-  fitWidth = multiplier === 0;
-  const fit = active.fittedScale;
-  const scale = fitWidth ? fit : Math.min(6 * fit, Math.max(0.25 * fit, active.scale * multiplier));
-  setScale(scale);
+function currentZoom() {
+  return active ? active.scale / CSS_UNITS : 1;
+}
+
+// Kotlin restores a remembered zoom with notify off; user zooms report the new mode, debounced for wheel bursts.
+function setZoom(value, notify = false) {
+  const mode = parseZoom(value);
+  if (mode === undefined) return;
+  zoomMode = mode;
+  if (active) setScale(active.scaleFor(zoomMode));
+  else syncPending();
+  updateZoomControls();
+  if (!notify) return;
+  clearTimeout(zoomNotice);
+  zoomNotice = setTimeout(() => post({ type: "zoomChanged", zoom: typeof zoomMode === "number" ? Math.round(zoomMode * 1e4) / 1e4 : zoomMode }), 250);
+}
+
+function zoomStepBy(direction) {
+  if (active) setZoom(stepZoom(currentZoom(), direction), true);
 }
 
 viewer.addEventListener("wheel", event => {
   if (!active || !(event.ctrlKey || event.metaKey) || event.deltaY === 0) return;
   event.preventDefault();
-  zoom(event.deltaY < 0 ? zoomStep : 1 / zoomStep);
+  setZoom(clampZoom(currentZoom() * (event.deltaY < 0 ? zoomStep : 1 / zoomStep)), true);
 }, { passive: false });
 
 window.addEventListener("keydown", event => {
-  if (!active || !(event.ctrlKey || event.metaKey)) return;
-  const multiplier = { "+": zoomStep, "=": zoomStep, "-": 1 / zoomStep, "0": 0 }[event.key];
-  if (multiplier === undefined) return;
+  if (event.key === "Escape" && openMenu) {
+    closeMenu(true);
+    return;
+  }
+  if (!active || logsOpen || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const direction = { "+": 1, "=": 1, "-": -1, "_": -1, "0": 0 }[event.key];
+  if (direction === undefined) return;
   event.preventDefault();
-  zoom(multiplier);
+  if (direction === 0) setZoom("fit-width", true);
+  else zoomStepBy(direction);
 });
 
 window.addEventListener("resize", () => {
   if (resizeFrame !== undefined) return;
   resizeFrame = requestAnimationFrame(() => {
     resizeFrame = undefined;
-    if (active) setScale(fitWidth ? active.fittedScale : active.scale);
+    if (active) setScale(active.scaleFor(zoomMode));
     else syncPending();
   });
 });
@@ -443,5 +482,267 @@ window.addEventListener("pagehide", () => {
   pending = active = undefined;
 });
 
-window.lightjetViewer = { show, scrollTo, setTheme };
+// Toolbar and log view
+
+const labels = {
+  recompile: "Recompile",
+  compiling: "Compiling\u2026",
+  compileOptions: "Compile options",
+  compileOnSave: "Compile on save",
+  stopCompilation: "Stop compilation",
+  logs: "Logs",
+  backToPdf: "Back to PDF",
+  download: "Download PDF",
+  invertPages: "Invert page colors",
+  previousPage: "Previous page",
+  nextPage: "Next page",
+  pageNumber: "Page number",
+  zoomOut: "Zoom out",
+  zoomIn: "Zoom in",
+  zoom: "Zoom",
+  fitWidth: "Fit width",
+  fitPage: "Fit page",
+  allLogs: "All logs",
+  errors: "Errors",
+  warnings: "Warnings",
+  info: "Info",
+  rawLogs: "Raw logs",
+  goToSource: "Go to source",
+  noLog: "No compilation log yet.",
+  noEntries: "No log entries.",
+  noErrors: "No errors.",
+  noWarnings: "No warnings.",
+  noInfo: "No info messages.",
+};
+
+const $ = selector => document.querySelector(selector);
+const controls = {
+  recompile: $("#recompile"),
+  recompileLabel: $("#recompile-label"),
+  compileMenuButton: $("#compile-menu-button"),
+  compileOnSave: $("#compile-on-save"),
+  stopCompile: $("#stop-compile"),
+  logs: $("#logs"),
+  badge: $("#log-badge"),
+  back: $("#back"),
+  download: $("#download"),
+  invert: $("#invert"),
+  previousPage: $("#previous-page"),
+  nextPage: $("#next-page"),
+  pageInput: $("#page-input"),
+  pageCount: $("#page-count"),
+  zoomOut: $("#zoom-out"),
+  zoomIn: $("#zoom-in"),
+  zoomMenuButton: $("#zoom-menu-button"),
+  zoomMenu: $("#zoom-menu"),
+  zoomLabel: $("#zoom-label"),
+};
+const logsSection = $("#logs-view");
+const compileState = { compiling: false, compileOnSave: false };
+const logView = createLogView(logsSection, labels, (file, line) => post({ type: "openSource", file, line }));
+let logsOpen = false;
+let openMenu;
+
+function setInvert(invert) {
+  root.toggleAttribute("data-invert", invert);
+  controls.invert.setAttribute("aria-pressed", String(invert));
+}
+
+function applyLabels() {
+  for (const node of document.querySelectorAll("[data-label]")) node.textContent = labels[node.dataset.label];
+  for (const node of document.querySelectorAll("[data-title]")) {
+    node.title = labels[node.dataset.title];
+    node.setAttribute("aria-label", node.title);
+  }
+  buildZoomMenu();
+  updateCompileControls();
+  updateLogBadge();
+  logView.render();
+}
+
+function setLabels(values) {
+  for (const [key, value] of Object.entries(values ?? {})) {
+    if (key in labels && typeof value === "string") labels[key] = value;
+  }
+  applyLabels();
+}
+
+function updateCompileControls() {
+  const { compiling, compileOnSave } = compileState;
+  root.toggleAttribute("data-compiling", compiling);
+  controls.recompile.disabled = compiling;
+  controls.recompileLabel.textContent = compiling ? labels.compiling : labels.recompile;
+  controls.compileOnSave.setAttribute("aria-checked", String(compileOnSave));
+  controls.stopCompile.disabled = !compiling;
+}
+
+function setCompileState(state) {
+  if (typeof state?.compiling === "boolean") compileState.compiling = state.compiling;
+  if (typeof state?.compileOnSave === "boolean") compileState.compileOnSave = state.compileOnSave;
+  updateCompileControls();
+}
+
+function updateLogBadge() {
+  const badge = logBadge(logView.counts);
+  controls.badge.hidden = !badge;
+  if (!badge) return;
+  controls.badge.dataset.severity = badge.severity;
+  controls.badge.textContent = String(badge.count);
+  controls.badge.title = `${labels[badge.severity === "error" ? "errors" : "warnings"]}: ${badge.count}`;
+}
+
+function setLog(log) {
+  logView.setLog(log);
+  updateLogBadge();
+}
+
+function showLogs(open) {
+  const focusBack = document.activeElement === (logsOpen ? controls.back : controls.logs);
+  logsOpen = Boolean(open);
+  closeMenu(false);
+  root.toggleAttribute("data-logs", logsOpen);
+  logsSection.hidden = !logsOpen;
+  controls.logs.hidden = logsOpen;
+  controls.back.hidden = !logsOpen;
+  if (focusBack) (logsOpen ? controls.back : controls.logs).focus();
+}
+
+function buildZoomMenu() {
+  controls.zoomMenu.replaceChildren(...ZOOM_MENU.flatMap((mode, index) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.setAttribute("role", "menuitemradio");
+    item.dataset.zoom = String(mode);
+    item.append(icon("check", "icon check"), mode === "fit-width" ? labels.fitWidth : mode === "fit-page" ? labels.fitPage : zoomPercent(mode));
+    return index === 2 ? [document.createElement("hr"), item] : [item];
+  }));
+  updateZoomControls();
+}
+
+function updateZoomControls() {
+  // Before the first document there is no scale yet, so name the mode instead.
+  controls.zoomLabel.textContent = active ? zoomPercent(currentZoom())
+    : typeof zoomMode === "number" ? zoomPercent(zoomMode) : labels[zoomMode === "fit-page" ? "fitPage" : "fitWidth"];
+  for (const item of controls.zoomMenu.querySelectorAll("[data-zoom]")) {
+    item.setAttribute("aria-checked", String(item.dataset.zoom === String(zoomMode)));
+  }
+  const zoom = currentZoom();
+  controls.zoomOut.disabled = !active || zoom <= MIN_ZOOM + 1e-6;
+  controls.zoomIn.disabled = !active || zoom >= MAX_ZOOM - 1e-6;
+}
+
+function currentPage() {
+  return currentPageIndex(active.pages, active.scroller.scrollTop, active.scroller.clientHeight) + 1;
+}
+
+function updatePageControls() {
+  const count = active?.pages.length ?? 0;
+  const page = active ? currentPage() : 0;
+  controls.pageCount.textContent = `/ ${count}`;
+  if (document.activeElement !== controls.pageInput) controls.pageInput.value = active ? String(page) : "";
+  controls.pageInput.disabled = !active;
+  controls.previousPage.disabled = !active || page <= 1;
+  controls.nextPage.disabled = !active || page >= count;
+}
+
+function schedulePageUpdate() {
+  if (pageFrame !== undefined) return;
+  pageFrame = requestAnimationFrame(() => {
+    pageFrame = undefined;
+    updatePageControls();
+  });
+}
+
+function updateDocumentControls() {
+  controls.download.disabled = !active;
+  controls.zoomMenuButton.disabled = !active;
+  updateZoomControls();
+  updatePageControls();
+}
+
+function goToPage(page) {
+  if (!active) return;
+  const target = active.pages[Math.min(active.pages.length, Math.max(1, page)) - 1];
+  active.scroller.scrollTop = target.top - pageGap;
+  active.updateWindow();
+  syncPending();
+  updatePageControls();
+}
+
+function toggleMenu(button) {
+  const menu = document.getElementById(button.getAttribute("aria-controls"));
+  if (openMenu === menu) {
+    closeMenu(false);
+    return;
+  }
+  closeMenu(false);
+  openMenu = menu;
+  menu.hidden = false;
+  button.setAttribute("aria-expanded", "true");
+  menu.querySelector("button:not(:disabled)")?.focus();
+}
+
+function closeMenu(restoreFocus) {
+  if (!openMenu) return;
+  const button = document.querySelector(`[aria-controls="${openMenu.id}"]`);
+  openMenu.hidden = true;
+  openMenu = undefined;
+  button.setAttribute("aria-expanded", "false");
+  if (restoreFocus) button.focus();
+}
+
+document.addEventListener("pointerdown", event => {
+  if (openMenu && !event.target.closest(".menu-anchor")?.contains(openMenu)) closeMenu(false);
+});
+
+controls.recompile.addEventListener("click", () => post({ type: "recompile" }));
+controls.compileMenuButton.addEventListener("click", () => toggleMenu(controls.compileMenuButton));
+controls.compileOnSave.addEventListener("click", () => {
+  compileState.compileOnSave = !compileState.compileOnSave;
+  updateCompileControls();
+  post({ type: "setCompileOnSave", value: compileState.compileOnSave });
+  closeMenu(true);
+});
+controls.stopCompile.addEventListener("click", () => {
+  post({ type: "stopCompile" });
+  closeMenu(true);
+});
+controls.logs.addEventListener("click", () => showLogs(true));
+controls.back.addEventListener("click", () => showLogs(false));
+controls.download.addEventListener("click", () => post({ type: "download" }));
+controls.invert.addEventListener("click", () => {
+  const invert = !root.hasAttribute("data-invert");
+  setInvert(invert);
+  post({ type: "setInvertPages", value: invert });
+});
+controls.previousPage.addEventListener("click", () => active && goToPage(currentPage() - 1));
+controls.nextPage.addEventListener("click", () => active && goToPage(currentPage() + 1));
+controls.pageInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    const page = active && parsePageInput(controls.pageInput.value, active.pages.length);
+    if (page) goToPage(page);
+    controls.pageInput.select();
+    updatePageControls();
+  }
+  else if (event.key === "Escape") {
+    controls.pageInput.blur();
+  }
+});
+controls.pageInput.addEventListener("focus", () => controls.pageInput.select());
+controls.pageInput.addEventListener("blur", updatePageControls);
+controls.zoomOut.addEventListener("click", () => zoomStepBy(-1));
+controls.zoomIn.addEventListener("click", () => zoomStepBy(1));
+controls.zoomMenuButton.addEventListener("click", () => toggleMenu(controls.zoomMenuButton));
+controls.zoomMenu.addEventListener("click", event => {
+  const item = event.target.closest("[data-zoom]");
+  if (!item) return;
+  const { zoom } = item.dataset;
+  setZoom(zoom.startsWith("fit-") ? zoom : Number(zoom), true);
+  closeMenu(true);
+});
+
+applyLabels();
+updateDocumentControls();
+
+window.lightjetViewer = { show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs };
 post({ type: "ready" });
