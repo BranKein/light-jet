@@ -141,6 +141,7 @@ internal sealed interface LatexViewerMessage {
   data class OpenSource(val file: String, val line: Int?) : LatexViewerMessage
   /** [zoom] is saved as is and restored with [latexZoomJson]. */
   data class ZoomChanged(val zoom: String) : LatexViewerMessage
+  data class ShowLive(val value: Boolean) : LatexViewerMessage
 }
 
 internal fun parseLatexViewerMessage(json: String): LatexViewerMessage? {
@@ -163,6 +164,7 @@ internal fun parseLatexViewerMessage(json: String): LatexViewerMessage? {
     "download" -> LatexViewerMessage.Download
     "setCompileOnSave" -> LatexViewerMessage.SetCompileOnSave(number("value")?.booleanOrNull ?: return null)
     "setInvertPages" -> LatexViewerMessage.SetInvertPages(number("value")?.booleanOrNull ?: return null)
+    "showLive" -> LatexViewerMessage.ShowLive(number("value")?.booleanOrNull ?: return null)
     "openSource" -> LatexViewerMessage.OpenSource(string("file") ?: return null, number("line")?.intOrNull?.takeIf { it > 0 })
     "zoomChanged" -> {
       val zoom = string("zoom")?.takeIf { it in zoomModes }

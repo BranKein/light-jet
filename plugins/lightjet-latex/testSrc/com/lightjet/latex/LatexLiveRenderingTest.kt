@@ -7,26 +7,72 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.nio.file.Path
 
 class LatexLiveRenderingTest {
-  @Test
-  fun `compiles only an unsaved LaTeX project source with live rendering on`() {
-    assertEquals(LiveRenderStep.COMPILE, liveRenderStep(enabled = true, inLatexProject = true, unsaved = true, editing = false))
-    assertEquals(LiveRenderStep.SKIP, liveRenderStep(enabled = false, inLatexProject = true, unsaved = true, editing = false))
-    assertEquals(LiveRenderStep.SKIP, liveRenderStep(enabled = true, inLatexProject = false, unsaved = true, editing = false))
-    assertEquals(LiveRenderStep.SKIP, liveRenderStep(enabled = true, inLatexProject = true, unsaved = false, editing = false))
+  private val root = Path.of("/work/thesis")
+  private val main = root.resolve("main.tex")
+
+  private fun inline(vararg files: Pair<String, String>): String? {
+    val texts = files.associate { (name, text) -> root.resolve(name) to text }
+    return inlineLatexInputs(main, texts::get)
   }
 
   @Test
-  fun `waits for the next pause while a lookup or template is active`() {
-    assertEquals(LiveRenderStep.WAIT, liveRenderStep(enabled = true, inLatexProject = true, unsaved = true, editing = true))
-    assertEquals(LiveRenderStep.SKIP, liveRenderStep(enabled = true, inLatexProject = true, unsaved = false, editing = true))
+  fun `inlines nested inputs relative to the main directory`() {
+    assertEquals(
+      "A [B [C] b] a",
+      inline(
+        "main.tex" to """A [\input{chapters/b.tex}] a""",
+        "chapters/b.tex" to """B [\input{parts/c.tex}] b""",
+        "parts/c.tex" to "C",
+      ),
+    )
+  }
+
+  @Test
+  fun `inlines include and adds tex to a name without an extension`() {
+    assertEquals(
+      "start one two end",
+      inline("main.tex" to """start \include{one} \input { sub/two } end""", "one.tex" to "one", "sub/two.tex" to "two"),
+    )
+    assertEquals("x", inline("main.tex" to """\input{data.v2}""", "data.v2" to "x"))
+  }
+
+  @Test
+  fun `keeps missing files and commented commands as written`() {
+    assertEquals("""a \input{missing} b""", inline("main.tex" to """a \input{missing} b"""))
+    assertEquals(
+      "% \\input{one}\n\\% one",
+      inline("main.tex" to "% \\input{one}\n\\% \\input{one}", "one.tex" to "one"),
+    )
+  }
+
+  @Test
+  fun `stops at a cycle`() {
+    assertEquals(
+      """main [a [b [\input{a}]]]""",
+      inline("main.tex" to """main [\input{a}]""", "a.tex" to """a [\input{b}]""", "b.tex" to """b [\input{a}]"""),
+    )
+    assertEquals("""m \input{main}""", inline("main.tex" to """m \input{main}"""))
+  }
+
+  @Test
+  fun `stops at the depth limit`() {
+    val files = (0..40).map { "f$it.tex" to """$it \input{f${it + 1}}""" } + ("main.tex" to """\input{f0}""")
+    val text = checkNotNull(inline(*files.toTypedArray()))
+    assertEquals(true, text.contains("""\input{f"""), text)
+  }
+
+  @Test
+  fun `returns null when the main cannot be read`() {
+    assertNull(inline())
   }
 
   @Test
   fun `edits during the delay run the action once after the last edit`() = runBlocking {
     val runs = Channel<String>(Channel.UNLIMITED)
-    val debouncer = LatexDebouncer<String>(this, DELAY) { runs.send(it); true }
+    val debouncer = LatexDebouncer<String>(this, DELAY) { runs.send(it) }
     repeat(5) {
       debouncer.restart("main.tex")
       delay(DELAY / 5)
@@ -39,7 +85,7 @@ class LatexLiveRenderingTest {
   @Test
   fun `each key has its own delay`() = runBlocking {
     val runs = Channel<String>(Channel.UNLIMITED)
-    val debouncer = LatexDebouncer<String>(this, DELAY) { runs.send(it); true }
+    val debouncer = LatexDebouncer<String>(this, DELAY) { runs.send(it) }
     debouncer.restart("a.tex")
     debouncer.restart("b.tex")
     val received = withTimeout(TIMEOUT) { setOf(runs.receive(), runs.receive()) }
@@ -47,24 +93,9 @@ class LatexLiveRenderingTest {
   }
 
   @Test
-  fun `an action that returns false runs again after another pause`() = runBlocking {
-    val runs = Channel<Int>(Channel.UNLIMITED)
-    var attempts = 0
-    val debouncer = LatexDebouncer<String>(this, DELAY) {
-      attempts++
-      runs.send(attempts)
-      attempts == 2
-    }
-    debouncer.restart("main.tex")
-    assertEquals(listOf(1, 2), withTimeout(TIMEOUT) { listOf(runs.receive(), runs.receive()) })
-    delay(DELAY * 2)
-    assertNull(runs.tryReceive().getOrNull())
-  }
-
-  @Test
   fun `cancelling all pending keys skips their actions`() = runBlocking {
     val runs = Channel<String>(Channel.UNLIMITED)
-    val debouncer = LatexDebouncer<String>(this, DELAY) { runs.send(it); true }
+    val debouncer = LatexDebouncer<String>(this, DELAY) { runs.send(it) }
     debouncer.restart("a.tex")
     debouncer.restart("b.tex")
     debouncer.cancelAll()

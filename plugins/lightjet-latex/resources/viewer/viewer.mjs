@@ -496,6 +496,7 @@ const labels = {
   liveError: "Live preview error",
   liveErrorLine: "(line {line})",
   liveLoadError: "Could not load the LaTeX preview files.",
+  liveToggle: "Live",
   backToPdf: "Back to PDF",
   download: "Download PDF",
   invertPages: "Invert page colors",
@@ -530,6 +531,7 @@ const controls = {
   logs: $("#logs"),
   badge: $("#log-badge"),
   back: $("#back"),
+  liveToggle: $("#live-toggle"),
   download: $("#download"),
   invert: $("#invert"),
   previousPage: $("#previous-page"),
@@ -612,6 +614,10 @@ function showLive(open) {
   if (open || currentView === "live") showView(open ? "live" : "pdf");
 }
 
+function setLiveAvailable(available) {
+  controls.liveToggle.hidden = !available;
+}
+
 function showView(view) {
   if (currentView === view) return;
   const focused = document.activeElement;
@@ -624,6 +630,7 @@ function showView(view) {
   liveView.show(view === "live");
   controls.logs.hidden = view !== "pdf";
   controls.back.hidden = view === "pdf";
+  controls.liveToggle.setAttribute("aria-pressed", String(view === "live"));
   if (restoreFocus) (view === "pdf" ? controls.logs : controls.back).focus();
 }
 
@@ -729,6 +736,7 @@ controls.stopCompile.addEventListener("click", () => {
 });
 controls.logs.addEventListener("click", () => showLogs(true));
 controls.back.addEventListener("click", () => showView("pdf"));
+controls.liveToggle.addEventListener("click", () => post({ type: "showLive", value: currentView !== "live" }));
 controls.download.addEventListener("click", () => post({ type: "download" }));
 controls.invert.addEventListener("click", () => {
   const invert = !root.hasAttribute("data-invert");
@@ -765,7 +773,7 @@ applyLabels();
 updateDocumentControls();
 
 window.lightjetViewer = {
-  show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs, showLive,
+  show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs, showLive, setLiveAvailable,
   setLiveSource: liveView.setSource,
 };
 post({ type: "ready" });

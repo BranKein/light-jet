@@ -67,6 +67,7 @@ class LatexPreviewModelTest {
     assertEquals(LatexViewerMessage.Download, parseLatexViewerMessage("""{"type":"download"}"""))
     assertEquals(LatexViewerMessage.SetCompileOnSave(false), parseLatexViewerMessage("""{"type":"setCompileOnSave","value":false}"""))
     assertEquals(LatexViewerMessage.SetInvertPages(true), parseLatexViewerMessage("""{"type":"setInvertPages","value":true}"""))
+    assertEquals(LatexViewerMessage.ShowLive(false), parseLatexViewerMessage("""{"type":"showLive","value":false}"""))
     assertEquals(
       LatexViewerMessage.OpenSource("/work/thesis/chapter 1.tex", 12),
       parseLatexViewerMessage("""{"type":"openSource","file":"/work/thesis/chapter 1.tex","line":12}"""),
@@ -85,7 +86,7 @@ class LatexPreviewModelTest {
     for (json in listOf("", "null", "[]", "{", """{"type":"other"}""", """{"type":"rendered"}""",
                         """{"type":"doubleClicked","page":"2","x":1,"y":1}""", """{"type":"doubleClicked","page":2,"x":1}""",
                         """{"type":"setCompileOnSave"}""", """{"type":"setCompileOnSave","value":"true"}""",
-                        """{"type":"setInvertPages","value":1}""", """{"type":"openSource","line":3}""",
+                        """{"type":"setInvertPages","value":1}""", """{"type":"showLive","value":"true"}""", """{"type":"openSource","line":3}""",
                         """{"type":"openSource","file":null,"line":3}""", """{"type":"zoomChanged","zoom":"auto"}""",
                         """{"type":"zoomChanged","zoom":0}""", """{"type":"zoomChanged","zoom":"1.5"}""", """{"type":"zoomChanged"}""")) {
       assertNull(parseLatexViewerMessage(json), json)
