@@ -1,0 +1,42 @@
+:root {
+  background: var(--math-background, white);
+  color: var(--math-foreground, #222);
+  font: var(--math-font-size, 16px) system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+#preview {
+  display: inline-block;
+  vertical-align: top;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 900px;
+  padding: 6px 10px;
+  overflow: hidden;
+}
+
+#formula.dimmed {
+  opacity: 0.5;
+}
+
+#formula .katex-display {
+  margin: 0;
+}
+
+#status {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+#status.error {
+  color: #d73737;
+  opacity: 1;
+}
