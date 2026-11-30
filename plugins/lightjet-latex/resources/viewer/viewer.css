@@ -1,0 +1,127 @@
+:root {
+  color-scheme: light;
+  background: var(--viewer-background, Canvas);
+  --page-gap: 12px;
+}
+
+:root[data-dark] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+}
+
+.document-layer {
+  position: absolute;
+  inset: 0;
+  overflow-x: auto;
+  overflow-y: scroll;
+  overflow-anchor: none;
+}
+
+.document-layer[data-staging] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.document-layer:focus-visible {
+  outline: 2px solid AccentColor;
+  outline-offset: -2px;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--page-gap);
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  padding: var(--page-gap);
+}
+
+.page {
+  position: relative;
+  background: white;
+}
+
+.page-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+:root[data-invert] .page {
+  background: black;
+}
+
+:root[data-invert] .page canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.textLayer {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: clip;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: top left;
+}
+
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: top left;
+}
+
+.textLayer span.markedContent {
+  top: 0;
+  height: 0;
+}
+
+.textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
+.textLayer ::selection {
+  background: rgb(60 135 245 / 35%);
+}
+
+.hiddenCanvasElement {
+  display: none;
+}
+
+.sync-highlight {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 2px;
+  min-height: 2px;
+  border: 2px solid #d87313;
+  background: rgb(255 184 71 / 35%);
+  pointer-events: none;
+  animation: fade-highlight 1s both;
+}
+
+@keyframes fade-highlight {
+  0%, 65% { opacity: 1; }
+  100% { opacity: 0; }
+}
