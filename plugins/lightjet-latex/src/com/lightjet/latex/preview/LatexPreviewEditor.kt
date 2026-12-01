@@ -282,7 +282,7 @@ internal class LatexPreviewEditor(private val project: Project, main: Path, priv
     service.editorClosed(main, this)
   }
 
-  private class PdfHandler(private val bytes: ByteArray, parent: Disposable)
+  internal class PdfHandler(private val bytes: ByteArray, parent: Disposable)
     : JBCefStreamResourceHandler(bytes.inputStream(), "application/pdf", parent) {
     override fun getResponseHeaders(response: CefResponse, responseLength: IntRef, redirectUrl: StringRef) {
       super.getResponseHeaders(response, responseLength, redirectUrl)

@@ -615,6 +615,11 @@ function showLive(open) {
   if (open || currentView === "live") showView(open ? "live" : "pdf");
 }
 
+/** A plain PDF file: no compile, logs, Live or download controls. */
+function setStandalone() {
+  root.toggleAttribute("data-standalone", true);
+}
+
 function setLiveAvailable(available) {
   controls.liveToggle.hidden = !available;
 }
@@ -775,7 +780,7 @@ applyLabels();
 updateDocumentControls();
 
 window.lightjetViewer = {
-  show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs, showLive, setLiveAvailable,
+  show, scrollTo, setTheme, setZoom: value => setZoom(value), setCompileState, setLog, setLabels, showLogs, showLive, setLiveAvailable, setStandalone,
   setLiveSource: liveView.setSource, scrollLiveTo: liveView.scrollToLine,
 };
 post({ type: "ready" });

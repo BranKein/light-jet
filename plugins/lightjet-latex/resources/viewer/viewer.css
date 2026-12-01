@@ -35,6 +35,10 @@
   display: none !important;
 }
 
+:root[data-standalone] :is(.split, #logs, #back, #live-toggle, #download) {
+  display: none !important;
+}
+
 html,
 body {
   height: 100%;
