@@ -91,7 +91,7 @@ function skipArguments(text, start) {
   return end;
 }
 
-function readMacro(text, start, command, macros) {
+function readMacro(text, start, command, macros, counters) {
   const macroStart = skipSpace(text, start);
   const named = readGroup(text, macroStart);
   const name = /^\\([a-zA-Z@]+)$/.exec(named?.value.trim() ?? "")?.[1] ??
@@ -105,7 +105,8 @@ function readMacro(text, start, command, macros) {
   if (!body) return;
   const parameters = Number(arity?.value ?? 0);
   if (!Number.isInteger(parameters) || parameters < 0 || parameters > 9) return { end: body.end };
-  const defined = macros.has(name) || renewableCommands.has(name);
+  // \renewcommand{\thefoo} restyles a counter declared with \newcounter{foo}.
+  const defined = macros.has(name) || renewableCommands.has(name) || (name.startsWith("the") && counters?.has(name.slice(3)));
   if ((command === "renewcommand" && !defined) || (command === "providecommand" && defined)) return { end: body.end };
   const expansion = command === "DeclareMathOperator" ?
     "\\operatorname" + (text[start - 1] === "*" ? "*" : "") + "{" + body.value + "}" : body.value;
@@ -149,6 +150,9 @@ function preparePreamble(text, fragment) {
   const theorems = new Map();
   const branches = [];
   const declarations = [];
+  const counters = new Set();
+  // \newif switches by their \ifX name, set with \Xtrue or \Xfalse; the body keeps the active branch.
+  const flags = new Map();
   const parts = [];
   const token = /%[^\r\n]*|\s+|\\([a-zA-Z@]+)\*?|./gsy;
   let hasClass = false;
@@ -165,21 +169,39 @@ function preparePreamble(text, fragment) {
     const declaration = command === "documentclass" || command === "usepackage";
     const macro = macroCommands.has(command);
     const environment = boxCommands.has(command) || command === "newtheorem";
-    if (fragment && !declaration && !macro && !environment) break;
+    const counter = command === "newcounter";
+    const flag = /^(.+)(true|false)$/.exec(command ?? "");
+    const switching = flag && flags.has("if" + flag[1]);
+    if (fragment && !declaration && !macro && !environment && !counter && !switching && command !== "newif") break;
     let end = argsStart;
     let replacement = "";
     let definition;
-    if (command?.startsWith("if")) branches.push(true);
+    if (switching) {
+      if (!branches.includes(false)) flags.set("if" + flag[1], flag[2] === "true");
+    }
+    else if (command?.startsWith("if")) branches.push(true);
     else if (command === "else" || command === "or") {
       if (branches.length) branches[branches.length - 1] = false;
     }
     else if (command === "fi") branches.pop();
     else if (command === "newif") {
       const name = /^\\if[a-zA-Z@]+/.exec(text.slice(skipSpace(text, end)));
-      if (name) end = skipSpace(text, end) + name[0].length;
+      if (name) {
+        end = skipSpace(text, end) + name[0].length;
+        flags.set(name[0].slice(1), false);
+      }
+    }
+    else if (counter && !branches.includes(false)) {
+      // latex.js knows \newcounter, and macros such as \problem step the counter in the body.
+      const name = readGroup(text, argsStart);
+      end = readGroup(text, name?.end ?? argsStart, "[")?.end ?? name?.end ?? argsStart;
+      if (name) {
+        counters.add(name.value.trim());
+        replacement = text.slice(start, end);
+      }
     }
     else if (macro && !branches.includes(false)) {
-      const parsed = readMacro(text, argsStart, command, macros);
+      const parsed = readMacro(text, argsStart, command, macros, counters);
       end = parsed?.end ?? skipArguments(text, argsStart);
       if (parsed?.kept) definition = parsed.definition ?? text.slice(start, end);
     }
@@ -221,7 +243,7 @@ function preparePreamble(text, fragment) {
     if (definition && /^[ \t]*(?:%[^\r\n]*)?[\r\n]/.test(text.slice(end))) {
       replacement = "% " + definition.replace(/(\r\n?|\n)/g, "$1% ");
     }
-    if (fragment && declaration && replacement) {
+    if (fragment && (declaration || counter) && replacement) {
       declarations.push(replacement.replace(/%[^\r\n]*|[\r\n]+/g, " "));
       replacement = "";
     }
@@ -230,9 +252,58 @@ function preparePreamble(text, fragment) {
   }
   const header = hasClass ? "" : defaultClass;
   const style = readDocumentStyle(fragment ? text.slice(0, cursor) : text);
-  const prepared = { original: text, header, text: parts.join(""), cursor, declarations, macros, boxes, theorems, style };
+  const prepared = { original: text, header, text: parts.join(""), cursor, declarations, macros, boxes, theorems, flags, counters, style };
   if (!fragment) cachedPreamble = prepared;
   return prepared;
+}
+
+const conditionals = new Set([
+  "if", "ifx", "ifnum", "ifdim", "ifodd", "ifcat", "ifcase", "ifdefined", "ifcsname",
+  "ifmmode", "ifvmode", "ifhmode", "ifinner", "ifvoid", "ifeof", "iftrue", "iffalse",
+]);
+const conditionalToken = /%[^\r\n]*|\\verb\*?([^a-zA-Z@\s]).*?\1|\\([a-zA-Z@]+)|\\./gs;
+const emptinessTest = /\s*\\relax\s*\\detokenize\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\s*\\relax/y;
+
+// latex.js has no TeX conditionals, so keep the active branch where the test is known:
+// a \newif switch, \iftrue, \iffalse, or the \if\relax\detokenize{#1}\relax check for an empty argument.
+export function resolveConditionals(text, flags) {
+  const token = new RegExp(conditionalToken);
+  const parts = [];
+  let cursor = 0;
+  for (let match; (match = token.exec(text));) {
+    const command = match[2];
+    if (!command?.startsWith("if")) continue;
+    let test = command === "iftrue" ? true : command === "iffalse" ? false : flags.get(command);
+    let testEnd = token.lastIndex;
+    if (command === "if") {
+      emptinessTest.lastIndex = testEnd;
+      const empty = emptinessTest.exec(text);
+      if (empty) {
+        test = !empty[1].trim();
+        testEnd = emptinessTest.lastIndex;
+      }
+    }
+    if (test === undefined) continue;
+    const scan = new RegExp(conditionalToken);
+    scan.lastIndex = testEnd;
+    let depth = 0;
+    let otherwise;
+    let fi;
+    for (let inner; !fi && (inner = scan.exec(text));) {
+      const name = inner[2];
+      if (conditionals.has(name) || flags.has(name)) depth++;
+      else if (name === "else" && !depth) otherwise ??= inner;
+      else if (name === "fi" && !depth--) fi = inner;
+    }
+    if (!fi) continue;
+    const fiEnd = fi.index + fi[0].length;
+    const [activeStart, activeEnd] = test ? [testEnd, otherwise?.index ?? fi.index] :
+      otherwise ? [otherwise.index + otherwise[0].length, fi.index] : [fiEnd, fiEnd];
+    parts.push(text.slice(cursor, match.index), preserveLines(text.slice(match.index, activeStart)),
+      resolveConditionals(text.slice(activeStart, activeEnd), flags), preserveLines(text.slice(activeEnd, fiEnd)));
+    token.lastIndex = cursor = fiEnd;
+  }
+  return parts.length ? parts.join("") + text.slice(cursor) : text;
 }
 
 function findDocumentStart(text) {
@@ -558,6 +629,7 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       }
       if (args.length === macro.parameters) {
         let expanded = macro.expansion.replace(/##|#([1-9])/g, (_, index) => index ? args[Number(index) - 1] ?? "" : "#");
+        expanded = resolveConditionals(expanded, preamble.flags);
         expansionBudget.remaining -= Math.max(1, expanded.length);
         if (expansionBudget.remaining < 0) continue;
         expanded = replaceBody(expanded, preamble, addPlaceholder, expansionBudget, depth + 1, math);
@@ -645,6 +717,7 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       }
       continue;
     }
+    if (command === "setcounter" && preamble.counters.has(readGroup(text, end)?.value.trim())) continue;
     if (bodyDeclarations.has(command)) {
       // Layout settings in the body, such as \renewcommand{\arraystretch}{1.25}, have no effect on the preview.
       let declarationEnd = end + (text[end] === "*" ? 1 : 0);
@@ -655,6 +728,12 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       replace(start, declarationEnd, "");
     }
     else if (command === "hfill" || command === "vfill") replace(start, end, " ");
+    else if (command === "includegraphics" && !math) {
+      let argEnd = end + (text[end] === "*" ? 1 : 0);
+      for (let option; (option = readGroup(text, argEnd, "["));) argEnd = option.end;
+      const file = readGroup(text, argEnd);
+      if (file) replace(start, file.end, addPlaceholder({ figure: true, image: file.value.trim() }));
+    }
     else if (command === "hrule" || (command === "rule" && !math)) {
       let ruleEnd = end;
       if (command === "rule") {
@@ -783,7 +862,7 @@ export function prepareLiveSource(text, addPlaceholder = value => value.figure ?
   const preamble = preparePreamble(document ? text.slice(0, document.start) : text, !document);
   context.style = preamble.style;
   const bodyStart = document?.end ?? preamble.cursor;
-  let body = text.slice(bodyStart);
+  let body = resolveConditionals(text.slice(bodyStart), preamble.flags);
   if (context.markLines) body = markLines(body, text.slice(0, bodyStart).split("\n").length, addPlaceholder);
   body = replaceBody(body, preamble, addPlaceholder, { remaining: 256_000 });
   if (document) return preamble.header + preamble.text + text.slice(document.start, document.end) + body;
@@ -982,7 +1061,9 @@ export function parseLiveDocument(text, { parse, HtmlGenerator }, labels, { mark
       else if (placeholder.figure) {
         const figure = document.createElement("span");
         figure.className = "live-figure";
-        figure.textContent = labels.liveTikzFigure;
+        // An image is shown by its file name; the page cannot load local files.
+        if (placeholder.image) figure.dataset.image = placeholder.image;
+        figure.textContent = placeholder.image ?? labels.liveTikzFigure;
         node.replaceWith(figure);
       }
       else {
@@ -1125,7 +1206,7 @@ export function createLiveView(section, labels, post) {
     errorBar.toggleAttribute("data-failed", Boolean(failure));
     errorMessage.textContent = failure?.message ?? "";
     errorLine.textContent = failure?.line ? labels.liveErrorLine.replace("{line}", failure.line) : "";
-    for (const figure of paper?.querySelectorAll(".live-figure") ?? []) figure.textContent = labels.liveTikzFigure;
+    for (const figure of paper?.querySelectorAll(".live-figure:not([data-image])") ?? []) figure.textContent = labels.liveTikzFigure;
   }
 
   function load() {

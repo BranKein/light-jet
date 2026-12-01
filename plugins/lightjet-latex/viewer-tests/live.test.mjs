@@ -212,3 +212,39 @@ a $H\!x$
   assert.match(prepared, /\$H\\negthinspace x\$/);
   assert.deepEqual(placeholders, [{ verbatim: "x = [1 2]; % not a comment" }]);
 });
+
+test("keeps counters and resolves known conditionals like a homework template", () => {
+  const source = String.raw`\documentclass{article}
+\newif\ifshowquestions
+\showquestionstrue
+\newif\ifdraft
+\newcounter{problem}
+\newcommand{\problem}[1][]{\stepcounter{problem}\setcounter{subproblem}{0}Problem \theproblem\if\relax\detokenize{#1}\relax\else\ (#1)\fi}
+\newcounter{subproblem}
+\renewcommand{\thesubproblem}{(\alph{subproblem})}
+\begin{document}
+\problem[Title]
+\ifshowquestions
+Question
+\else
+Hidden
+\fi
+\ifdraft Draft\fi
+\problem
+\includegraphics[width=0.5\linewidth]{figures/plot}
+$a \iff b$
+\end{document}`;
+  const placeholders = [];
+  const prepared = prepareLiveSource(source, value => {
+    placeholders.push(value);
+    return "@";
+  });
+  assert.equal(prepared.split("\n").length, source.split("\n").length);
+  assert.match(prepared, /\\newcounter\{problem\}/);
+  assert.match(prepared, /\\stepcounter\{problem\}\\setcounter\{subproblem\}\{0\}Problem \\theproblem\\ \(Title\)/);
+  assert.match(prepared, /Problem \\theproblem\n/);
+  assert.match(prepared, /Question/);
+  assert.doesNotMatch(prepared.split("\\begin{document}")[1], /Hidden|Draft|\\ifshowquestions|\\ifdraft|\\fi|\\detokenize/);
+  assert.match(prepared, /\$a \\iff b\$/);
+  assert.deepEqual(placeholders, [{ figure: true, image: "figures/plot" }]);
+});
