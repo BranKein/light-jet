@@ -19,6 +19,7 @@
                 icon="/icons/t3code.svg"
                 factoryClass="com.lightjet.t3code.T3CodeToolWindowFactory"/>
     <fileEditorProvider implementation="com.lightjet.t3code.T3ThreadEditorProvider"/>
+    <virtualFileSystem key="lightjet-t3" implementationClass="com.lightjet.t3code.T3ThreadFileSystem"/>
     <postStartupActivity implementation="com.lightjet.t3code.T3CodeToolWindowPlacement"/>
     <notificationGroup id="LightJet T3 Code" displayType="BALLOON"
                        bundle="messages.T3CodeBundle" key="notification.group.t3code"/>

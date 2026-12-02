@@ -21,6 +21,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileSystem
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.jcef.JBCefApp
 import com.intellij.ui.jcef.JBCefBrowser
@@ -60,7 +61,12 @@ internal class T3ThreadVirtualFile(
   @Volatile var threadId: String?,
   title: String,
   @Volatile var isDraft: Boolean = false,
-) : LightVirtualFile(title, T3_THREAD_FILE_TYPE, "")
+) : LightVirtualFile(title, T3_THREAD_FILE_TYPE, "") {
+  // A path T3ThreadFileSystem can read back lets the IDE reopen the tab after a restart.
+  override fun getFileSystem(): VirtualFileSystem = T3ThreadFileSystem.getInstance()
+
+  override fun getPath(): String = T3ThreadFileSystem.path(threadId, name, isDraft)
+}
 
 internal class T3ThreadEditorProvider : FileEditorProvider, DumbAware {
   override fun accept(project: Project, file: VirtualFile): Boolean = file is T3ThreadVirtualFile
