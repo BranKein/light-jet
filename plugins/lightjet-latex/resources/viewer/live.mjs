@@ -591,6 +591,30 @@ export function parseTabular(body, name = "tabular") {
   return rows;
 }
 
+/** KaTeX arrays only know l, c, r, | and :, so other column specifiers are simplified or dropped. */
+function mathColumns(spec) {
+  let columns = "";
+  for (let i = 0; i < spec.length; i++) {
+    const char = spec[i];
+    if ("lcr|:".includes(char)) columns += char;
+    else if ("@!<>".includes(char)) i = (readGroup(spec, i + 1)?.end ?? i + 1) - 1;
+    else if ("pmbw".includes(char)) {
+      let groupEnd = readGroup(spec, i + 1)?.end ?? i + 1;
+      if (char === "w") groupEnd = readGroup(spec, groupEnd)?.end ?? groupEnd;
+      columns += "l";
+      i = groupEnd - 1;
+    }
+    else if (char === "*") {
+      const count = readGroup(spec, i + 1);
+      const repeated = count && readGroup(spec, count.end);
+      if (!repeated) continue;
+      columns += mathColumns(repeated.value).repeat(Math.min(Number.parseInt(count.value, 10) || 0, 64));
+      i = repeated.end - 1;
+    }
+  }
+  return columns;
+}
+
 function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0, inMath = false) {
   const token = new RegExp(bodyToken);
   const parts = [];
@@ -668,6 +692,14 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
           }
         }
         replace(start, argEnd, "");
+      }
+      else if (opening && math && (name === "array" || name === "subarray")) {
+        const position = readGroup(text, env.end, "[");
+        const spec = readGroup(text, position?.end ?? env.end);
+        const columns = spec && mathColumns(spec.value);
+        if (columns !== undefined && columns !== spec.value) {
+          replace(start, spec.end, text.slice(start, spec.end - spec.value.length - 1) + columns + "}");
+        }
       }
       else if (opening && tableEnvironments.has(name) && !math) {
         const table = environmentRanges(text, start, name).ranges.at(-1);

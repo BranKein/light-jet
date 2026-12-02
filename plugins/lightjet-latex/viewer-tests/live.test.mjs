@@ -255,3 +255,10 @@ test("writes the norm bars in math as \\Vert and leaves line breaks alone", () =
   assert.match(body, /\$\\Vert x\\Vert \$ a\\\\\|b/);
   assert.match(body, /\\\[\\Vert X\^n\\Vert \\Vert Y\^n\\Vert \\\]/);
 });
+
+test("simplifies math array column specs that KaTeX does not know", () => {
+  const source = "\\documentclass{article}\\begin{document}\n\\[\\begin{array}{c|c@{\\qquad}c|c} a & b & c & d \\end{array}\\]\n$\\begin{array}[t]{*{2}{c}|p{2cm}} a & b & c \\end{array}$\n\\end{document}";
+  const body = prepareLiveSource(source).split("\\begin{document}")[1];
+  assert.match(body, /\\begin\{array\}\{c\|cc\|c\}/);
+  assert.match(body, /\\begin\{array\}\[t\]\{cc\|l\}/);
+});
