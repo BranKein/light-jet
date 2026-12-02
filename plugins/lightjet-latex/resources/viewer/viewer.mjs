@@ -23,7 +23,6 @@ const viewer = document.querySelector("#viewer");
 const pageGap = parseFloat(getComputedStyle(root).getPropertyValue("--page-gap"));
 const maxCanvasPixels = 4 * 1024 * 1024;
 const maxCanvasSide = 8192;
-const zoomStep = 1.2;
 
 let active;
 let pending;
@@ -449,10 +448,34 @@ function zoomStepBy(direction) {
   if (active) setZoom(stepZoom(currentZoom(), direction), true);
 }
 
+// A trackpad pinch sends more wheel events the faster the fingers move. Zoom at a fixed rate
+// while they keep coming, so the speed does not follow the fingers.
+const pinchRatePerSecond = 2.5;
+const pinchHoldMs = 100;
+let pinch;
+
+function pinchFrame(time) {
+  if (!active || time - pinch.last > pinchHoldMs) {
+    pinch = undefined;
+    return;
+  }
+  const elapsed = Math.min(50, time - pinch.time);
+  pinch.time = time;
+  const factor = pinchRatePerSecond ** (pinch.direction * elapsed / 1000);
+  if (elapsed > 0) setZoom(clampZoom(currentZoom() * factor), true);
+  requestAnimationFrame(pinchFrame);
+}
+
 viewer.addEventListener("wheel", event => {
   if (!active || !(event.ctrlKey || event.metaKey) || event.deltaY === 0) return;
   event.preventDefault();
-  setZoom(clampZoom(currentZoom() * (event.deltaY < 0 ? zoomStep : 1 / zoomStep)), true);
+  const now = performance.now();
+  const direction = event.deltaY < 0 ? 1 : -1;
+  if (pinch) Object.assign(pinch, { direction, last: now });
+  else {
+    pinch = { direction, last: now, time: now };
+    requestAnimationFrame(pinchFrame);
+  }
 }, { passive: false });
 
 window.addEventListener("keydown", event => {
