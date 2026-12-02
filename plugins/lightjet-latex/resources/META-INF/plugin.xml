@@ -21,6 +21,8 @@
     <fileEditorProvider implementation="com.lightjet.latex.preview.LatexSplitEditorProvider"/>
     <fileType name="PDF" implementationClass="com.lightjet.latex.preview.LatexPdfFileType" fieldName="INSTANCE" extensions="pdf"/>
     <fileEditorProvider implementation="com.lightjet.latex.preview.LatexPdfEditorProvider"/>
+    <lang.foldingBuilder language="textmate" implementationClass="com.lightjet.latex.LatexFoldingBuilder"/>
+    <lang.foldingBuilder language="TEXT" implementationClass="com.lightjet.latex.LatexFoldingBuilder"/>
     <postStartupActivity implementation="com.lightjet.latex.LatexProjectsStartup"/>
     <editorFactoryListener implementation="com.lightjet.latex.math.LatexMathEditorListener"/>
     <editorFactoryDocumentListener implementation="com.lightjet.latex.LatexLiveRenderingListener"/>
