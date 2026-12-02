@@ -608,6 +608,11 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
     if (command === "(" || command === "[") inMath = true;
     if (command === ")" || command === "]") inMath = false;
     const math = inMath || displays.length > 0;
+    // latex.js rejects the \| control symbol in math, so use its \Vert name.
+    if (command === "|" && math) {
+      replace(start, end, "\\Vert ");
+      continue;
+    }
     const macro = preamble.macros.get(command);
     if (macro && depth < 16 && expansionBudget.remaining > 0) {
       const args = [];

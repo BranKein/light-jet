@@ -248,3 +248,10 @@ $a \iff b$
   assert.match(prepared, /\$a \\iff b\$/);
   assert.deepEqual(placeholders, [{ figure: true, image: "figures/plot" }]);
 });
+
+test("writes the norm bars in math as \\Vert and leaves line breaks alone", () => {
+  const source = "\\documentclass{article}\\begin{document}\n$\\|x\\|$ a\\\\|b\n\\[\\|X^n\\|\\|Y^n\\|\\]\n\\end{document}";
+  const body = prepareLiveSource(source).split("\\begin{document}")[1];
+  assert.match(body, /\$\\Vert x\\Vert \$ a\\\\\|b/);
+  assert.match(body, /\\\[\\Vert X\^n\\Vert \\Vert Y\^n\\Vert \\\]/);
+});
