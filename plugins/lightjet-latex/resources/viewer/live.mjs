@@ -697,8 +697,9 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
         const position = readGroup(text, env.end, "[");
         const spec = readGroup(text, position?.end ?? env.end);
         const columns = spec && mathColumns(spec.value);
-        if (columns !== undefined && columns !== spec.value) {
-          replace(start, spec.end, text.slice(start, spec.end - spec.value.length - 1) + columns + "}");
+        // KaTeX has no [t]/[b] position argument, so it is dropped too.
+        if (columns !== undefined && (position || columns !== spec.value)) {
+          replace(start, spec.end, `\\begin{${name}}{${columns}}`);
         }
       }
       else if (opening && tableEnvironments.has(name) && !math) {

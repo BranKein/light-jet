@@ -38,10 +38,76 @@ export function classifyError(err, tex) {
   return { error: { message, start, end }, unsupported: [] };
 }
 
+/** Returns the brace group that starts at `start` after optional spaces, or null. */
+function readGroup(text, start, open = "{", close = "}") {
+  let index = start;
+  while (/\s/.test(text[index] ?? "")) index++;
+  if (text[index] !== open) return null;
+  let depth = 0;
+  for (let i = index; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === open) depth++;
+    else if (text[i] === close && --depth === 0) return { value: text.slice(index + 1, i), end: i + 1 };
+  }
+  return null;
+}
+
+/** KaTeX arrays only know l, c, r, | and :, so other column specifiers are simplified or dropped. */
+function arrayColumns(spec) {
+  let columns = "";
+  for (let i = 0; i < spec.length; i++) {
+    const char = spec[i];
+    if ("lcr|:".includes(char) || /\s/.test(char)) columns += char;
+    else if ("@!<>".includes(char)) {
+      const end = readGroup(spec, i + 1)?.end ?? i + 1;
+      columns += " ".repeat(end - i);
+      i = end - 1;
+    }
+    else if ("pmbw".includes(char)) {
+      let end = readGroup(spec, i + 1)?.end ?? i + 1;
+      if (char === "w") end = readGroup(spec, end)?.end ?? end;
+      columns += "l" + " ".repeat(end - i - 1);
+      i = end - 1;
+    }
+    else if (char === "*") {
+      const count = readGroup(spec, i + 1);
+      const repeated = count && readGroup(spec, count.end);
+      if (!repeated) {
+        columns += " ";
+        continue;
+      }
+      columns += arrayColumns(repeated.value).replace(/\s/g, "").repeat(Math.min(Number.parseInt(count.value, 10) || 0, 64));
+      i = repeated.end - 1;
+    }
+    else columns += " ";
+  }
+  return columns;
+}
+
+/** Rewrites array column specs for KaTeX; the text keeps its length unless a `*{n}{..}` is expanded. */
+export function katexArrays(tex) {
+  const begin = /\\begin\s*\{(?:sub)?array\}/g;
+  let result = "";
+  let last = 0;
+  for (let match; (match = begin.exec(tex));) {
+    const position = readGroup(tex, begin.lastIndex, "[", "]");
+    const spec = readGroup(tex, position?.end ?? begin.lastIndex);
+    if (!spec) continue;
+    const specStart = spec.end - spec.value.length - 1;
+    // KaTeX has no [t]/[b] position argument, so it becomes spaces.
+    const blank = position ? " ".repeat(position.end - begin.lastIndex) : "";
+    result += tex.slice(last, begin.lastIndex) + blank + tex.slice(position?.end ?? begin.lastIndex, specStart) + arrayColumns(spec.value) + "}";
+    last = spec.end;
+    begin.lastIndex = spec.end;
+  }
+  return result + tex.slice(last);
+}
+
 export function typeset(katex, tex, display, macros, renderUnsupported = false) {
   if (!tex.trim()) {
     return { markup: "", error: null, unsupported: [] };
   }
+  tex = katexArrays(tex);
 
   try {
     const markup = katex.renderToString(tex, renderOptions(display, macros, true));
