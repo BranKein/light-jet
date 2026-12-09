@@ -66,6 +66,8 @@ internal class T3ThreadVirtualFile(
   override fun getFileSystem(): VirtualFileSystem = T3ThreadFileSystem.getInstance()
 
   override fun getPath(): String = T3ThreadFileSystem.path(threadId, name, isDraft)
+
+  override fun getPresentableUrl(): String = name
 }
 
 internal class T3ThreadEditorProvider : FileEditorProvider, DumbAware {
