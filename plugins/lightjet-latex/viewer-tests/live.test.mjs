@@ -270,3 +270,42 @@ test("writes the \\; \\: \\> spaces with names latex.js knows", () => {
   assert.match(body, /\$a\\medspace b\\medspace c\$/);
   assert.match(body, /x\\hspace\{0\.2778em\}y\\hspace\{0\.2222em\}z \\>w/);
 });
+
+test("expands a macro whose arguments end at a blank line, with the missing ones empty", () => {
+  const source = String.raw`\documentclass{article}
+\newcommand{\homework}[5]{\framebox{\vbox{\hbox to 6in {#1 \hfill} \hbox to 6in {#3 / #4}}}\markboth{#4}{#1}}
+\begin{document}
+\homework{HW 4}{}{Prof}
+{
+% name
+Kim
+}
+% end
+
+Text
+\end{document}`;
+  const body = prepareLiveSource(source).split("\\begin{document}")[1];
+  assert.doesNotMatch(body, /\\homework|\\[hv]box|to 6in|\\markboth/);
+  assert.match(body, /\\framebox\{\{ \{HW 4  \}  \{Prof \/ \n% name\nKim\n\}\}\}/);
+  assert.match(body, /\n\nText/);
+});
+
+test("moves content before the first \\item above the list", () => {
+  const source = String.raw`\documentclass{article}\begin{document}
+\begin{enumerate}[label=(\alph*)]
+\leavevmode\vspace*{-\baselineskip}
+\begin{quote}Q \begin{itemize}\item q\end{itemize}\end{quote}
+\item A
+\end{enumerate}
+\end{document}`;
+  const body = prepareLiveSource(source).split("\\begin{document}")[1];
+  assert.match(body, /^\n\n\\leavevmode\\vspace\*\{-1\.200em\}\n\\begin\{quote\}Q \\begin\{itemize\}\\item q\\end\{itemize\}\\end\{quote\}\n\\begin\{enumerate\}\\item A/);
+});
+
+test("writes length registers in \\vspace and \\hspace as plain lengths", () => {
+  const source = String.raw`\documentclass{article}\begin{document}
+a\vspace{0.5\baselineskip}b\hspace{\parindent}c\hspace{\fill}d\vspace{\textheight}e\vspace{2mm}f
+\end{document}`;
+  const body = prepareLiveSource(source).split("\\begin{document}")[1];
+  assert.match(body, /a\\vspace\{0\.600em\}b\\hspace\{1\.500em\}c de\\vspace\{2mm\}f/);
+});

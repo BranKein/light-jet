@@ -24,7 +24,10 @@ const bodyToken = /%[^\r\n]*|\\verb\*?([^a-zA-Z@\s]).*?\1|\\([a-zA-Z@]+|[^\r\n])
 const opaqueEnvironments = new Set(["verbatim", "verbatim*"]);
 const bodyDeclarations = new Map([
   ["newcommand", 2], ["renewcommand", 2], ["providecommand", 2], ["setlength", 2], ["addtolength", 2], ["setcounter", 2],
+  ["markboth", 2], ["markright", 1],
 ]);
+// Rough sizes in em of the length registers used in \vspace and \hspace.
+const registerLengths = { baselineskip: 1.2, parindent: 1.5, parskip: 0, smallskipamount: 0.3, medskipamount: 0.6, bigskipamount: 1.2 };
 const listEnvironments = new Set(["itemize", "enumerate", "description"]);
 const tableEnvironments = new Set(["tabular", "tabular*", "tabularx", "longtable"]);
 const textCommands = new Set(["text", "textrm", "textnormal", "mbox", "textup", "textit", "textbf"]);
@@ -80,6 +83,17 @@ function readGroup(text, start, open = "{") {
       delimiters.pop();
       if (!delimiters.length) return { value: text.slice(start + 1, i), end: i + 1 };
     }
+  }
+}
+
+// The start of the first \item of a list body, not one of a nested list.
+function firstItem(text, start) {
+  const token = /%[^\r\n]*|\\(begin|end)\s*\{[^}]*\}|\\item(?![a-zA-Z@])/g;
+  token.lastIndex = start;
+  for (let match, depth = 0; (match = token.exec(text));) {
+    if (match[1] === "begin") depth++;
+    else if (match[1] === "end" && --depth < 0) return;
+    else if (match[0][0] === "\\" && !match[1] && depth === 0) return match.index;
   }
 }
 
@@ -654,6 +668,11 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       }
       const single = /\s*(\\[a-zA-Z@]+|\\.|[^\s{}%\\])/y;
       while (args.length < macro.parameters) {
+        // A blank line is a \par that ends the arguments in TeX, so the missing ones are left empty.
+        if (/\n[ \t]*\n/.test(text.slice(macroEnd, skipSpace(text, macroEnd)).replace(/%[^\r\n]*(\r?\n[ \t]*)?/g, ""))) {
+          while (args.length < macro.parameters) args.push("");
+          break;
+        }
         const group = readGroup(text, macroEnd);
         single.lastIndex = macroEnd;
         // TeX also takes one token as an argument, as in \MI XY.
@@ -678,9 +697,16 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       if (!env) continue;
       const { name } = env;
       const opening = command === "begin";
-      if (opening && listEnvironments.has(name) && readGroup(text, env.end, "[")) {
+      if (opening && listEnvironments.has(name) && !math) {
         // enumitem options such as [nosep] or [label=(\alph*)] are not understood by latex.js.
-        replace(start, readGroup(text, env.end, "[").end, "\\begin{" + name + "}");
+        const optionsEnd = readGroup(text, env.end, "[")?.end ?? env.end;
+        // latex.js drops a whole list with content before its first \item, so that content moves above the list.
+        const itemStart = firstItem(text, optionsEnd);
+        const before = itemStart === undefined ? "" : text.slice(optionsEnd, itemStart);
+        if (/\S/.test(before.replace(/%[^\r\n]*/g, ""))) {
+          replace(start, itemStart, replaceBody(before, preamble, addPlaceholder, expansionBudget, depth + 1, false) + "\\begin{" + name + "}");
+        }
+        else if (optionsEnd !== env.end) replace(start, optionsEnd, "\\begin{" + name + "}");
       }
       else if (name === "minipage" && !math) {
         // latex.js has no minipage; its contents still render in the column flow.
@@ -772,6 +798,26 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       replace(start, declarationEnd, "");
     }
     else if (command === "hfill" || command === "vfill") replace(start, end, " ");
+    else if ((command === "vspace" || command === "hspace") && !math) {
+      // latex.js only takes plain lengths, and a failed \vspace{-\baselineskip} would drop every \vspace in the document.
+      const star = text[end] === "*" ? 1 : 0;
+      const length = readGroup(text, end + star);
+      if (!length?.value.includes("\\")) continue;
+      // Like \hfill, a rubber \hspace{\fill} is only a space here.
+      if (/\\(?:fill|stretch)(?![a-zA-Z@])/.test(length.value)) {
+        replace(start, length.end, command === "hspace" ? " " : "");
+        continue;
+      }
+      const register = /^\s*(-?)\s*([\d.]*)\s*\\([a-zA-Z@]+)\s*$/.exec(length.value);
+      const size = register && registerLengths[register[3]];
+      replace(start, length.end, size === undefined ? "" : `\\${command}${star ? "*" : ""}{${register[1]}${(Number(register[2] || 1) * size).toFixed(3)}em}`);
+    }
+    else if ((command === "hbox" || command === "vbox") && !math) {
+      // latex.js has no TeX boxes, so only their group stays, without a "to 6in" width.
+      const spec = /\s*(?:to|spread)\s*(?:-?[\d.]+\s*[a-z]{2}|\\[a-zA-Z@]+)/y;
+      spec.lastIndex = end;
+      replace(start, spec.test(text) ? spec.lastIndex : end, "");
+    }
     else if (command === "includegraphics" && !math) {
       let argEnd = end + (text[end] === "*" ? 1 : 0);
       for (let option; (option = readGroup(text, argEnd, "["));) argEnd = option.end;
