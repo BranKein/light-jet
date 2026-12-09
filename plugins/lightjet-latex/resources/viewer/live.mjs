@@ -637,6 +637,12 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
       replace(start, end, "\\Vert ");
       continue;
     }
+    // latex.js also rejects the \; \: \> spaces, so use their names, or a plain skip in text (where \> is a tab stop).
+    if (command === ";" || command === ":" || command === ">" && math) {
+      const thick = command === ";";
+      replace(start, end, math ? (thick ? "\\thickspace " : "\\medspace ") : `\\hspace{${thick ? "0.2778" : "0.2222"}em}`);
+      continue;
+    }
     const macro = preamble.macros.get(command);
     if (macro && depth < 16 && expansionBudget.remaining > 0) {
       const args = [];

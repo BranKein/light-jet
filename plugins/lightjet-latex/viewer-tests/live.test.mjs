@@ -262,3 +262,11 @@ test("simplifies math array column specs that KaTeX does not know", () => {
   assert.match(body, /\\begin\{array\}\{c\|cc\|c\}/);
   assert.match(body, /\$\\begin\{array\}\{cc\|l\}/);
 });
+
+test("writes the \\; \\: \\> spaces with names latex.js knows", () => {
+  const source = "\\documentclass{article}\\begin{document}\n\\[\\binom{n}{d} \\;\\le\\; 2^{n}\\]\n$a\\:b\\>c$ x\\;y\\:z \\>w\n\\end{document}";
+  const body = prepareLiveSource(source).split("\\begin{document}")[1];
+  assert.match(body, /\\\[\\binom\{n\}\{d\} \\thickspace \\le\\thickspace  2\^\{n\}\\\]/);
+  assert.match(body, /\$a\\medspace b\\medspace c\$/);
+  assert.match(body, /x\\hspace\{0\.2778em\}y\\hspace\{0\.2222em\}z \\>w/);
+});
