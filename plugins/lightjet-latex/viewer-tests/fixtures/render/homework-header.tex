@@ -1,0 +1,73 @@
+\documentclass[10pt, a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[shortlabels]{enumitem}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\parindent 0pt
+\newif\ifshowquestions
+\showquestionstrue
+\newtcolorbox{questionbox}{colback=gray!5}
+\newcommand{\homework}[5]{
+   \thispagestyle{plain}
+   \newpage
+   \setcounter{page}{1}
+   \noindent
+   \begin{center}
+   \framebox{
+      \vbox{\vspace{2mm}
+    \hbox to 6.50in { {\bf Course Title \hfill Fall Term} }
+       \vspace{4mm}
+       \hbox to 6.28in { {\Large \hfill #1 \hfill}}
+       \vspace{3mm}
+       \hbox to 6.28in { {\it Instructor: #3 \hfill} }
+       \hbox to 6.28in { {\it Student: #4 \hfill \hspace{8em}}}
+      \vspace{2mm}}
+   }
+   \end{center}
+   \markboth{#4 -- #1}{#4 -- #1}
+   \vspace*{4mm}
+}
+\newcommand{\diam}{\text{diam}}
+\newenvironment{psmallmatrix}
+  {\left[\begin{smallmatrix}}
+  {\end{smallmatrix}\right]}
+\pagestyle{fancy}
+\fancyhead[L]{Course}
+\begin{document}
+
+%%%%% header with fewer arguments than the macro takes %%%%%
+\homework{Homework \#4}{}{Prof. Example}
+{
+%%%%%%%%
+Student Example
+%%%%%%%%
+}
+%%%%%%%%
+
+\section*{Solutions}
+
+\begin{enumerate}[label=\arabic*.]
+
+\ifshowquestions \leavevmode\vspace*{-\baselineskip}\fi
+\begin{questionbox}
+\section*{Warm-up Problem}
+Find a maximum matching.
+\begin{itemize}
+  \item nested item before the outer list starts
+\end{itemize}
+\end{questionbox}
+
+\item First answer with $\diam(G) \le 2$ and $\begin{psmallmatrix} 1 & 0 \\ 0 & 1 \end{psmallmatrix}$.
+\begin{center}
+\begin{tikzpicture}
+  \draw (0,0) -- (1,1);
+\end{tikzpicture}
+\end{center}
+
+\item Second answer.\hspace{\fill}Right.\vspace{0.5\baselineskip}
+
+Text indented by \hspace{\parindent} a paragraph indent.
+\end{enumerate}
+\end{document}

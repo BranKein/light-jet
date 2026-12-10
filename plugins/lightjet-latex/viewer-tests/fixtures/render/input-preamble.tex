@@ -1,0 +1,52 @@
+% A note whose preamble came from \input{preamble}, as the Live preview inlines it.
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{fvextra}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{accent}{HTML}{2F5597}
+\definecolor{keyc}{HTML}{C00000}
+\newcommand{\key}[1]{\textbf{\color{keyc}#1}}
+\newtcolorbox{prob}[1][Problem]{colback=yellow!4,colframe=orange!70!black,title={#1}}
+\DefineVerbatimEnvironment{code}{Verbatim}{fontsize=\small,frame=single,breaklines=true}
+\newcommand{\lecture}[3]{%
+  \begin{tcolorbox}[colback=accent,colframe=accent,coltext=white,arc=2pt]
+  {\LARGE\bfseries #1}\par\smallskip
+  {\large #2}\par\smallskip
+  {\small Source: \texttt{lectures/#3}}
+  \end{tcolorbox}\markboth{#1}{}}
+\begin{document}
+\lecture{08. Semantic Analysis}{Why we need it}{08-intro.pdf}
+
+\section{Recap}
+\begin{itemize}
+  \item \key{Front-end}: understands the source program
+  \item Code in a list:
+\begin{code}
+int x = 1;
+String y = "hello";
+x = x + y;   // { braces } and % percent and \backslash
+\end{code}
+  \item after the code
+\end{itemize}
+
+\begin{prob}
+Remove dead code from B1.
+\begin{code}
+B1: 1: a = 1          B2: 7: f = d + 1
+    2: b = 2              8: print f
+\end{code}
+\end{prob}
+
+\begin{Verbatim}[fontsize=\small]
+plain fancyvrb block
+\end{Verbatim}
+
+\begin{lstlisting}[language=C]
+int main(void) { return 0; }
+\end{lstlisting}
+\end{document}

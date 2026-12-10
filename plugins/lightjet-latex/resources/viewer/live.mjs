@@ -754,7 +754,8 @@ function replaceBody(text, preamble, addPlaceholder, expansionBudget, depth = 0,
         const figure = environmentRanges(text, start, name).ranges.at(-1);
         if (figure?.start === start) replace(start, figure.end, addPlaceholder({ figure: true }));
       }
-      else if (preamble.boxes.has(name) || preamble.theorems.has(name)) {
+      // A box is text, so an environment defined in the preamble but used in math, as \newenvironment{psmallmatrix}, is not one.
+      else if ((preamble.boxes.has(name) || preamble.theorems.has(name)) && !math) {
         const option = opening ? readGroup(text, env.end, "[") : undefined;
         const title = opening ? preamble.theorems.get(name) : undefined;
         let heading = "";

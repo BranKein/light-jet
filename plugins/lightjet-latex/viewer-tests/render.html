@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><body><pre id="out">running</pre>
+<script type="module">
+// Renders one fixture with the real latex.js for render.test.mjs, which reads the JSON in #out.
+import { parseLiveDocument } from "../resources/viewer/live.mjs";
+import * as latex from "../resources/viewer/latexjs/latex.mjs";
+const out = document.getElementById("out");
+try {
+  const text = await (await fetch(new URLSearchParams(location.search).get("f"))).text();
+  const { fragment } = parseLiveDocument(text, latex, { liveTikzFigure: "TikZ" });
+  const box = document.createElement("div");
+  box.append(fragment);
+  const omitted = [...box.querySelectorAll(".live-omitted")].map(node => node.textContent.slice(0, 160));
+  const errors = [...box.querySelectorAll(".katex-error, .error")].map(node => (node.getAttribute("title") ?? "") + " :: " + node.textContent.slice(0, 160));
+  // KaTeX keeps the TeX source in its MathML annotation; only the visible text counts.
+  box.querySelectorAll(".katex-mathml").forEach(node => node.remove());
+  out.textContent = JSON.stringify({ omitted, errors, text: box.textContent.replace(/\s+/g, " ") });
+}
+catch (error) {
+  out.textContent = JSON.stringify({ thrown: String(error) });
+}
+</script>
