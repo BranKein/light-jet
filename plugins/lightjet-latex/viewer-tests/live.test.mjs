@@ -309,3 +309,22 @@ a\vspace{0.5\baselineskip}b\hspace{\parindent}c\hspace{\fill}d\vspace{\textheigh
   const body = prepareLiveSource(source).split("\\begin{document}")[1];
   assert.match(body, /a\\vspace\{0\.600em\}b\\hspace\{1\.500em\}c de\\vspace\{2mm\}f/);
 });
+
+test("shows fancyvrb and listings blocks, and ones a preamble defines, as verbatim", () => {
+  const source = String.raw`\documentclass{article}
+\DefineVerbatimEnvironment{code}{Verbatim}{fontsize=\small}
+\begin{document}
+\begin{itemize}
+\item a
+\begin{code}
+x := y \end{itemize}
+\end{code}
+\item b
+\end{itemize}
+\begin{lstlisting}[language=C]
+int x;
+\end{lstlisting}
+\end{document}`;
+  const body = prepareLiveSource(source, value => value.verbatim === undefined ? "" : `[${value.verbatim}]`).split("\\begin{document}")[1];
+  assert.match(body, /\\item a\n\[x := y \\end\{itemize\}\]\n\n\n\\item b\n\\end\{itemize\}\n\[int x;\]\n\n\n\\end\{document\}/);
+});

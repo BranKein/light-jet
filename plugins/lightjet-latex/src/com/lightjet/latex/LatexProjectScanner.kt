@@ -19,10 +19,12 @@ internal data class LatexSource(
   val hasDocumentClass: Boolean,
   val references: Set<LatexReference>,
   val root: String?,
+  val hasDocumentBody: Boolean = false,
 )
 
 private val rootDirective = Regex("""^\s*%\s*!TEX\s+root\s*=\s*(.+?)\s*$""", RegexOption.IGNORE_CASE)
 private val documentClass = Regex("""(?<!\\)\\documentclass(?![a-zA-Z])""")
+private val beginDocument = Regex("""(?<!\\)\\begin\s*\{document}""")
 private val reference = Regex(
   """(?<!\\)\\(includegraphics|addbibresource|bibliography|subfile|include|input)(?![a-zA-Z])\*?\s*(?:\[[^\]]*]\s*)*\{([^{}]+)}|(?<!\\)\\(input)\s+([^\s{}\\]+)"""
 )
@@ -32,6 +34,7 @@ private val unfinishedReference = Regex(
 
 internal fun parseLatexSource(lines: Sequence<String>): LatexSource {
   var hasDocumentClass = false
+  var hasDocumentBody = false
   var root: String? = null
   var pending = ""
   val references = linkedSetOf<LatexReference>()
@@ -41,6 +44,7 @@ internal fun parseLatexSource(lines: Sequence<String>): LatexSource {
     if (pending.isEmpty() && '\\' !in line) continue
     val code = pending + withoutLatexComment(line)
     if (!hasDocumentClass) hasDocumentClass = documentClass.containsMatchIn(code)
+    if (!hasDocumentBody) hasDocumentBody = beginDocument.containsMatchIn(code)
     reference.findAll(code).forEach { match ->
       val command = match.groupValues[1].ifEmpty { match.groupValues[3] }
       val argument = match.groupValues[2].ifEmpty { match.groupValues[4] }
@@ -55,7 +59,7 @@ internal fun parseLatexSource(lines: Sequence<String>): LatexSource {
     }
     pending = unfinishedReference.find(code.takeLast(4096))?.value?.plus("\n").orEmpty()
   }
-  return LatexSource(hasDocumentClass, references, root)
+  return LatexSource(hasDocumentClass, references, root, hasDocumentBody)
 }
 
 private fun withoutLatexComment(line: String): String {
@@ -93,7 +97,22 @@ internal fun buildLatexProjectGraph(sources: Map<Path, LatexSource>, configuredM
     if (root != null && root != file && root in sources) directedChildren.getOrPut(root, ::mutableListOf).add(file)
   }
   val directedFiles = directedChildren.values.flatten().toSet()
-  val candidates = sources.keys.filter { sources.getValue(it).hasDocumentClass && it !in directedFiles }
+  // A document split into a preamble file with \documentclass and a body file with \begin{document} has the including file as its main.
+  val includedBy = mutableMapOf<Path, MutableList<LatexSource>>()
+  for ((file, source) in sources) {
+    for ((kind, name) in source.references) {
+      if (kind != LatexReferenceKind.TEX) continue
+      val target = resolveLatexPath(file.parent, if (name.endsWith(".tex", ignoreCase = true)) name else "$name.tex") ?: continue
+      includedBy.getOrPut(target, ::mutableListOf).add(source)
+    }
+  }
+  fun isDocumentPart(file: Path, source: LatexSource): Boolean = includedBy[file].orEmpty().any {
+    if (source.hasDocumentClass) !source.hasDocumentBody && it.hasDocumentBody else it.hasDocumentClass
+  }
+  val candidates = sources.keys.filter {
+    val source = sources.getValue(it)
+    (source.hasDocumentClass || source.hasDocumentBody) && it !in directedFiles && !isDocumentPart(it, source)
+  }
   val filesByMain = linkedMapOf<Path, Set<Path>>()
   val subfiles = mutableSetOf<Path>()
   for (main in (candidates + configuredMains.filter { it in sources }).distinct().sorted()) {

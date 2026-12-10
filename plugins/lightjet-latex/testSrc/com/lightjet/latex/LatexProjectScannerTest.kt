@@ -69,4 +69,23 @@ class LatexProjectScannerTest {
     assertTrue(graph.detectedMains.isEmpty())
     assertEquals(setOf(main), graph.filesByMain.getValue(main))
   }
+
+  @Test
+  fun `takes a file that inputs its preamble as the main instead of the preamble`() {
+    val root = Path.of("workspace", "notes").toAbsolutePath()
+    val preamble = root.resolve("preamble.tex")
+    val note = root.resolve("08_intro.tex")
+    val split = root.resolve("split.tex")
+    val body = root.resolve("body.tex")
+    val sources = mapOf(
+      preamble to parseLatexSource(sequenceOf("\\documentclass{article}", "\\usepackage{tikz}")),
+      note to parseLatexSource(sequenceOf("\\input{preamble}", "\\begin{document}", "Text", "\\end{document}")),
+      split to parseLatexSource(sequenceOf("\\documentclass{article}", "\\input{body}")),
+      body to parseLatexSource(sequenceOf("\\begin {document}", "Text", "\\end{document}")),
+    )
+    assertTrue(sources.getValue(note).hasDocumentBody)
+    val graph = buildLatexProjectGraph(sources, emptySet())
+    assertEquals(setOf(note, split), graph.detectedMains)
+    assertEquals(setOf(note, preamble), graph.filesByMain.getValue(note))
+  }
 }

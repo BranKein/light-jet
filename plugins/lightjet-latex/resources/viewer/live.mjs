@@ -952,12 +952,29 @@ export function prepareLiveSource(text, addPlaceholder = value => value.figure ?
   const preamble = preparePreamble(document ? text.slice(0, document.start) : text, !document);
   context.style = preamble.style;
   const bodyStart = document?.end ?? preamble.cursor;
-  let body = resolveConditionals(text.slice(bodyStart), preamble.flags);
+  let body = verbatimBlocks(resolveConditionals(text.slice(bodyStart), preamble.flags), text.slice(0, bodyStart));
   if (context.markLines) body = markLines(body, text.slice(0, bodyStart).split("\n").length, addPlaceholder);
   body = replaceBody(body, preamble, addPlaceholder, { remaining: 256_000 });
   if (document) return preamble.header + preamble.text + text.slice(document.start, document.end) + body;
   // Keep the wrapper on the first line so parser line numbers refer to the source.
   return preamble.header + preamble.declarations.join("") + "\\begin{document}" + preamble.text + body + "\n\\end{document}";
+}
+
+// fancyvrb and listings blocks, and the ones a preamble defines with them, become plain verbatim blocks.
+function verbatimBlocks(body, preamble) {
+  const names = new Set(["Verbatim", "BVerbatim", "LVerbatim", "lstlisting"]);
+  for (const match of preamble.matchAll(/\\(?:DefineVerbatimEnvironment|lstnewenvironment)\s*\{\s*([a-zA-Z@*]+)\s*\}/g)) names.add(match[1]);
+  const block = /\\begin\s*\{([a-zA-Z@*]+)\}(\[[^\]\r\n]*\])?/g;
+  const parts = [];
+  let cursor = 0;
+  for (let match; (match = block.exec(body));) {
+    if (!names.has(match[1])) continue;
+    const ending = body.indexOf("\\end{" + match[1] + "}", block.lastIndex);
+    if (ending < 0) break;
+    parts.push(body.slice(cursor, match.index), "\\begin{verbatim}", (match[2] ?? "").replace(/[^\r\n]/g, ""), body.slice(block.lastIndex, ending), "\\end{verbatim}");
+    block.lastIndex = cursor = ending + match[1].length + 6;
+  }
+  return parts.join("") + body.slice(cursor);
 }
 
 // Build matched ranges only for recovery or when skipping a figure. Start at the
