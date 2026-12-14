@@ -92,6 +92,8 @@ public class JBCefBrowser extends JBCefBrowserBase {
         }
 
         if (!browser.getUIComponent().hasFocus()) {
+          // LightJet: two browsers in one window can keep taking focus from each other; stop granting it once this one asks too often.
+          if (isFocusTugOfWar()) return true;
           if (SystemInfo.isLinux) {
             browser.getUIComponent().requestFocus();
           }
@@ -120,6 +122,16 @@ public class JBCefBrowser extends JBCefBrowserBase {
         }
       });
     }
+  }
+
+  private final java.util.ArrayDeque<Long> myFocusRequests = new java.util.ArrayDeque<>();
+
+  /** Called on the EDT. A person cannot click into a browser more than a few times per second. */
+  private boolean isFocusTugOfWar() {
+    long now = System.nanoTime();
+    myFocusRequests.addLast(now);
+    while (now - myFocusRequests.peekFirst() > 1_000_000_000L) myFocusRequests.removeFirst();
+    return myFocusRequests.size() > 4;
   }
 
   private static final @NotNull List<Consumer<? super JBCefBrowser>> ourOnBrowserMoveResizeCallbacks =
