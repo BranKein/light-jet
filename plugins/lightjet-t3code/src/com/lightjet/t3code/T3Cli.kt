@@ -19,7 +19,7 @@ import java.time.Instant
 
 internal object T3Cli {
   private const val COMMAND_TIMEOUT_MS = 10_000
-  // Install and uninstall wait for launchd and for the server to start or stop, which takes longer than other commands.
+  // Install and uninstall wait for launchd or Task Scheduler and for the server to start or stop, which takes longer than other commands.
   private const val SERVICE_UPDATE_TIMEOUT_MS = 120_000
   // Covers the T3 desktop app quitting while the service waits for the T3 home.
   private const val SERVICE_START_TIMEOUT_MS = 180_000

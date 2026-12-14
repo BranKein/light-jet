@@ -26,13 +26,13 @@ internal object T3Server {
   val cli: Path = home.resolve(if (SystemInfo.isWindows) "bin/t3.cmd" else "bin/t3")
   val desktopApp: Path? = when {
     SystemInfo.isMac -> Path.of("/Applications/T3 Code (Beta).app")
-    SystemInfo.isWindows -> {
-      val localAppData = System.getenv("LOCALAPPDATA")?.takeIf(String::isNotBlank)?.let(Path::of)
-                         ?: Path.of(System.getProperty("user.home"), "AppData", "Local")
-      localAppData.resolve("Programs/t3code/T3 Code (Beta).exe")
-    }
+    SystemInfo.isWindows -> localAppData().resolve("Programs/t3code/T3 Code (Beta).exe")
     else -> null
   }
+
+  private fun localAppData(): Path =
+    System.getenv("LOCALAPPDATA")?.takeIf(String::isNotBlank)?.let(Path::of) ?: Path.of(System.getProperty("user.home"), "AppData", "Local")
+
   private val runtimeFile = home.resolve("userdata/server-runtime.json")
   val serviceLog: Path = home.resolve("userdata/logs/boot-service.log")
 
@@ -48,10 +48,14 @@ internal object T3Server {
     data class Ready(val baseUrl: URI) : State
   }
 
-  private val servicePlist = Path.of(System.getProperty("user.home"), "Library/LaunchAgents/com.t3tools.t3code.service.plist")
+  // The file `t3 service install` writes: a launchd agent on macOS, the Task Scheduler task definition on Windows.
+  private val serviceDefinition: Path? = when {
+    SystemInfo.isMac -> Path.of(System.getProperty("user.home"), "Library/LaunchAgents/com.t3tools.t3code.service.plist")
+    SystemInfo.isWindows -> localAppData().resolve("t3code/t3code-task.xml")
+    else -> null
+  }
 
-  // The background service is only managed through launchd on macOS.
-  fun isServiceInstalled(): Boolean = SystemInfo.isMac && Files.exists(servicePlist)
+  fun isServiceInstalled(): Boolean = serviceDefinition?.let(Files::exists) == true
 
   fun discover(): State {
     if (!Files.exists(cli) && desktopApp?.let(Files::exists) != true) return State.NotInstalled
