@@ -205,7 +205,7 @@ internal class T3ThreadEditor(
       showStatus(null)
       return
     }
-    val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = false }, ::pageLoaded, ::addressChanged)
+    val setup = T3CodeBrowser(project, scope, baseUrl, ::copyMention, { pageReady = false }, ::pageLoaded, ::addressChanged, { file.name })
     val view = setup.create(this, url)
     view.setPageBackgroundColor(EditorColorsManager.getInstance().globalScheme.defaultBackground.toCssColor())
     browserSetup = setup

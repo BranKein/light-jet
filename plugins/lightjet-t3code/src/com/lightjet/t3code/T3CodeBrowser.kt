@@ -18,6 +18,8 @@ import org.cef.browser.CefFrame
 import org.cef.callback.CefMediaAccessCallback
 import org.cef.callback.CefMediaAccessCallback.MediaPermissionFlags
 import org.cef.handler.CefDisplayHandlerAdapter
+import org.cef.handler.CefFocusHandler
+import org.cef.handler.CefFocusHandlerAdapter
 import org.cef.handler.CefLifeSpanHandlerAdapter
 import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
@@ -25,6 +27,7 @@ import org.cef.handler.CefPermissionHandler
 import org.cef.handler.CefRequestHandlerAdapter
 import org.cef.network.CefRequest
 import java.awt.Cursor
+import java.awt.KeyboardFocusManager
 import java.awt.event.FocusAdapter
 import java.awt.event.FocusEvent
 import java.net.URI
@@ -41,6 +44,7 @@ internal class T3CodeBrowser(
   private val pageStarted: () -> Unit,
   private val pageLoaded: (Boolean) -> Unit,
   private val addressChanged: (String) -> Unit = {},
+  private val label: () -> String = { "" },
 ) {
   private var lastRefresh = System.nanoTime() - REFRESH_INTERVAL_NANOS
   private var bridge: T3CodeEditorBridge? = null
@@ -66,6 +70,9 @@ internal class T3CodeBrowser(
       }
       null
     }
+    // Two T3 tabs sometimes pull focus back and forth. These logs show who asks for focus.
+    val focusQuery = JBCefJSQuery.create(view as JBCefBrowserBase)
+    val focusRequest = UUID.randomUUID().toString()
     terminalQuery.addHandler { request ->
       if (request == terminalRequest) {
         scope.launch { ToolWindowManager.getInstance(project).getToolWindow("Terminal")?.activate(null) }
@@ -89,6 +96,9 @@ internal class T3CodeBrowser(
           val url = frame.url
           if (url != null && isT3Origin(url) && !terminalQuery.isDisposed) {
             frame.executeJavaScript(terminalButtonScript(terminalQuery.inject("'$terminalRequest'")), url, 0)
+          }
+          if (url != null && isT3Origin(url) && !focusQuery.isDisposed) {
+            frame.executeJavaScript(focusProbeScript(focusQuery.inject("'$focusRequest|' + report")), url, 0)
           }
           if (url != null && isT3Origin(url) && !storageCleared && !storageQuery.isDisposed) {
             frame.executeJavaScript(storageProbeScript(storageQuery.inject("'stuck'")), url, 0)
@@ -153,6 +163,7 @@ internal class T3CodeBrowser(
         return false
       }
     }, view.cefBrowser)
+    installFocusDiagnostics(view, focusQuery, focusRequest)
     view.cefBrowser.uiComponent.addFocusListener(object : FocusAdapter() {
       override fun focusLost(e: FocusEvent) {
         val now = System.nanoTime()
@@ -163,6 +174,52 @@ internal class T3CodeBrowser(
       }
     })
     return view
+  }
+
+  private fun installFocusDiagnostics(view: JBCefBrowser, focusQuery: JBCefJSQuery, focusRequest: String) {
+    val id = Integer.toHexString(System.identityHashCode(view))
+    fun tag() = "[focus ${label()} #$id]"
+    fun awtOwner(): String = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner?.let { "${it.javaClass.name}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "none"
+    val recent = ArrayDeque<Long>()
+    fun noteGain(source: String) {
+      val now = System.nanoTime()
+      recent.addLast(now)
+      while (recent.isNotEmpty() && now - recent.first() > LOOP_WINDOW_NANOS) recent.removeFirst()
+      if (recent.size >= LOOP_THRESHOLD) {
+        LOG.warn("${tag()} focus gained ${recent.size} times within ${LOOP_WINDOW_NANOS / 1_000_000} ms (last: $source); likely a focus tug-of-war", Throwable("focus gain trace"))
+      }
+    }
+    focusQuery.addHandler { message ->
+      val prefix = "$focusRequest|"
+      if (message.startsWith(prefix)) LOG.info("${tag()} page ${message.removePrefix(prefix)}")
+      null
+    }
+    view.jbCefClient.addFocusHandler(object : CefFocusHandlerAdapter() {
+      override fun onSetFocus(browser: CefBrowser, source: CefFocusHandler.FocusSource): Boolean {
+        LOG.info("${tag()} CEF onSetFocus source=$source hasFocus=${browser.uiComponent.hasFocus()} awtOwner=${awtOwner()}")
+        return false
+      }
+
+      override fun onGotFocus(browser: CefBrowser) {
+        LOG.info("${tag()} CEF onGotFocus awtOwner=${awtOwner()}")
+      }
+
+      override fun onTakeFocus(browser: CefBrowser, next: Boolean) {
+        LOG.info("${tag()} CEF onTakeFocus next=$next awtOwner=${awtOwner()}")
+      }
+    }, view.cefBrowser)
+    view.cefBrowser.uiComponent.addFocusListener(object : FocusAdapter() {
+      override fun focusGained(e: FocusEvent) {
+        val from = e.oppositeComponent?.let { "${it.javaClass.name}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "none"
+        LOG.info("${tag()} AWT focusGained temporary=${e.isTemporary} from=$from cause=${e.cause}")
+        noteGain("AWT focusGained")
+      }
+
+      override fun focusLost(e: FocusEvent) {
+        val to = e.oppositeComponent?.let { "${it.javaClass.name}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "none"
+        LOG.info("${tag()} AWT focusLost temporary=${e.isTemporary} to=$to cause=${e.cause}")
+      }
+    })
   }
 
   private fun clearStuckStorage(browser: CefBrowser) {
@@ -190,8 +247,24 @@ internal class T3CodeBrowser(
   companion object {
     private val REFRESH_INTERVAL_NANOS = 2.seconds.inWholeNanoseconds
     private val LOG = logger<T3CodeBrowser>()
+    private val LOOP_WINDOW_NANOS = 2.seconds.inWholeNanoseconds
+    private const val LOOP_THRESHOLD = 6
   }
 }
+
+// Reports what T3's own page does with focus: window focus/blur and which element receives it.
+private fun focusProbeScript(send: String): String = """
+  (() => {
+    if (window.lightJetFocusProbeInstalled) return;
+    window.lightJetFocusProbeInstalled = true;
+    const describe = el => el ? el.tagName + (el.getAttribute && el.getAttribute('data-testid') ? '[' + el.getAttribute('data-testid') + ']' : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '') : 'none';
+    const post = text => { const report = text; $send; };
+    window.addEventListener('focus', () => post('window focus, active=' + describe(document.activeElement) + ' hasFocus=' + document.hasFocus()), true);
+    window.addEventListener('blur', () => post('window blur'));
+    document.addEventListener('focusin', e => post('focusin ' + describe(e.target) + ' trusted=' + e.isTrusted), true);
+    document.addEventListener('visibilitychange', () => post('visibility ' + document.visibilityState));
+  })();
+""".trimIndent()
 
 private fun terminalButtonScript(openTerminal: String): String = """
   (() => {
