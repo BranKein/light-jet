@@ -187,7 +187,7 @@ internal class T3ThreadEditor(
 
   /** Loads a fresh pairing link and waits until T3's page has turned it into a browser session. */
   private suspend fun pair(baseUrl: URI): Boolean {
-    val pairingUrl = withContext(Dispatchers.IO) { T3Cli.pairingUrl() } ?: return false
+    val pairingUrl = withContext(Dispatchers.IO) { T3Cli.pairingUrl() }?.let { onServerOrigin(it, baseUrl) } ?: return false
     val loaded = CompletableDeferred<Boolean>()
     pairingLoaded = loaded
     showBrowser(pairingUrl, baseUrl)
@@ -403,6 +403,18 @@ catch (e: InterruptedException) {
 }
 catch (_: Exception) {
   emptyList()
+}
+
+/**
+ * Moves a pairing link onto the server address LightJet uses. A server bound to all interfaces, such as the Windows
+ * desktop app, puts its LAN address in the link; pairing there would leave the session cookie on another origin.
+ */
+private fun onServerOrigin(url: String, baseUrl: URI): String? = try {
+  val link = URI(url)
+  URI(baseUrl.scheme, null, baseUrl.host, baseUrl.port, link.path, link.query, link.fragment).toString()
+}
+catch (_: java.net.URISyntaxException) {
+  null
 }
 
 private fun threadUrl(baseUrl: URI, environmentId: String, threadId: String): String =
