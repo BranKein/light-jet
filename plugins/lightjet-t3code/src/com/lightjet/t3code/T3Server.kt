@@ -38,7 +38,8 @@ internal object T3Server {
 
   private val probeTimeout = Duration.ofSeconds(2)
   private val httpClient by lazy {
-    HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).connectTimeout(probeTimeout).build()
+    // HTTP/1.1 only: after an h2c upgrade request, the T3 server on Windows stalls the next request on that connection.
+    HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(HttpClient.Builder.NO_PROXY).connectTimeout(probeTimeout).build()
   }
 
   sealed interface State {

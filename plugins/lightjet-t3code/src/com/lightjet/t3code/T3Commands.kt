@@ -45,7 +45,8 @@ internal class T3Commands : Disposable {
 
   private class Session(val token: String, val id: String, val expiresAt: Instant)
 
-  private val client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()
+  // HTTP/1.1 only, like T3Server: the T3 server stalls requests on a connection that offered an h2c upgrade.
+  private val client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(HttpClient.Builder.NO_PROXY).build()
   private val sessionLock = Any()
   private var session: Session? = null
   @Volatile private var disposed = false
