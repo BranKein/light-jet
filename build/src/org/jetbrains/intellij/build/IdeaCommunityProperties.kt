@@ -291,6 +291,15 @@ fun intellijCommunityBaseFragment(platformPrefix: String? = null): ProductModule
   deprecatedInclude("intellij.idea.community.customization", "META-INF/community-customization.xml")
 }
 
+// LightJet: the same data folders on macOS and Windows. See docs/lightjet-versioning.md.
+fun lightJetIdeaProperties(): Map<String, String> = mapOf(
+  "idea.config.path" to "$LIGHTJET_HOME/config",
+  "idea.plugins.path" to "$LIGHTJET_HOME/plugins",
+  "idea.system.path" to "$LIGHTJET_HOME/system",
+  "idea.log.path" to "$LIGHTJET_HOME/logs",
+  "lightjet.project.config.path" to "$LIGHTJET_HOME/projects",
+)
+
 inline fun ideaCommunityWindowsCustomizer(
   projectHome: Path,
   configure: WindowsCustomizerBuilder.() -> Unit = {}
@@ -299,6 +308,7 @@ inline fun ideaCommunityWindowsCustomizer(
 
   fullName { "LightJet" }
   installDirNameHandler { "LightJet" }
+  customIdeaProperties { lightJetIdeaProperties() }
 
   uninstallFeedbackUrl { appInfo ->
     "https://www.jetbrains.com/idea/uninstall/?edition=IC-${appInfo.majorVersion}.${appInfo.minorVersion}"
@@ -315,15 +325,7 @@ inline fun ideaCommunityMacCustomizer(
   associateIpr = true
   fileAssociations = FileAssociation.from("java", "groovy", "kt", "kts")
   bundleIdentifier = if (LIGHTJET_DEV) "com.lightjet.dev" else "com.lightjet.app"
-  customIdeaProperties {
-    mapOf(
-      "idea.config.path" to "$LIGHTJET_HOME/config",
-      "idea.plugins.path" to "$LIGHTJET_HOME/plugins",
-      "idea.system.path" to "$LIGHTJET_HOME/system",
-      "idea.log.path" to "$LIGHTJET_HOME/logs",
-      "lightjet.project.config.path" to "$LIGHTJET_HOME/projects",
-    )
-  }
+  customIdeaProperties { lightJetIdeaProperties() }
 
   rootDirectoryName { _, _ -> if (LIGHTJET_DEV) "LightJet Dev.app" else "LightJet.app" }
 

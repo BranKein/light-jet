@@ -109,6 +109,7 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
   private var uninstallFeedbackUrlHandler: ((ApplicationInfoProperties) -> String?)? = null
   private var binariesToSignHandler: ((BuildContext) -> List<String>)? = null
   private var installDirNameHandler: ((BuildContext) -> String)? = null
+  private var customIdeaPropertiesHandler: ((ApplicationInfoProperties) -> Map<String, String>)? = null
 
   /**
    * Gets the current copyAdditionalFiles handler for wrapping purposes.
@@ -161,6 +162,13 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
    */
   fun installDirNameHandler(handler: (BuildContext) -> String) {
     installDirNameHandler = handler
+  }
+
+  /**
+   * Sets custom properties to be added to the `bin/idea.properties` file.
+   */
+  fun customIdeaProperties(handler: (ApplicationInfoProperties) -> Map<String, String>) {
+    customIdeaPropertiesHandler = handler
   }
 
   /**
@@ -220,6 +228,10 @@ class WindowsCustomizerBuilder @PublishedApi internal constructor(private val pr
 
     override fun getNameForInstallDirAndDesktopShortcut(context: BuildContext): String {
       return builder.installDirNameHandler?.invoke(context) ?: super.getNameForInstallDirAndDesktopShortcut(context)
+    }
+
+    override fun getCustomIdeaProperties(appInfo: ApplicationInfoProperties): Map<String, String> {
+      return builder.customIdeaPropertiesHandler?.invoke(appInfo) ?: super.getCustomIdeaProperties(appInfo)
     }
   }
 }
@@ -331,4 +343,9 @@ abstract class WindowsDistributionCustomizer {
    * Relative paths to files not in `bin` directory of Windows distribution which should be signed.
    */
   open fun getBinariesToSign(context: BuildContext): List<String> = listOf()
+
+  /**
+   * Custom properties to be added to the `bin/idea.properties` file.
+   */
+  open fun getCustomIdeaProperties(appInfo: ApplicationInfoProperties): Map<String, String> = emptyMap()
 }

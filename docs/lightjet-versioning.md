@@ -25,7 +25,7 @@ LightJet is versioned by its own release month. The IntelliJ base is recorded ne
 
 ## Folders
 
-Everything LightJet stores lives under one folder in the home directory, not in `~/Library/...` and not inside project folders.
+Everything LightJet stores lives under one folder in the home directory, not in `~/Library/...` (macOS) or `%APPDATA%`/`%LOCALAPPDATA%` (Windows) and not inside project folders.
 
 | Folder | Daily | Dev |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Everything LightJet stores lives under one folder in the home directory, not in 
 - The root has no version in its name, so updates keep settings without a migration step.
 - `<hash>` comes from the project's absolute path, so two folders with the same name stay apart. Moving or renaming a project folder starts it with fresh settings.
 - LightJet never reads or writes `<project>/.idea`, even when the folder has one.
-- The folders are set in `bin/idea.properties` by the build (`IdeaCommunityProperties.kt`).
+- The folders are set in `bin/idea.properties` by the build (`lightJetIdeaProperties()` in `IdeaCommunityProperties.kt`), the same on macOS and Windows. On Windows `~` is `%USERPROFILE%`.
 - Settings from before this change (`~/Library/Application Support/JetBrains/IdeaIC2026.2`, or `LightJetDev2026.2` for Dev) were copied into `config/` once, by hand. The old folders were left as they were.
 
 ## Release checklist

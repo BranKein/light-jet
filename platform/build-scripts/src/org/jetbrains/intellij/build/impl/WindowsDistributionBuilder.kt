@@ -110,7 +110,11 @@ internal class WindowsDistributionBuilder(
       generateBuildTxt(targetPath, context)
       copyDistFiles(targetPath, OsFamily.WINDOWS, arch, WindowsLibcImpl.DEFAULT, context)
 
-      Files.writeString(distBinDir.resolve(PROPERTIES_FILE_NAME), StringUtilRt.convertLineSeparators(ideaProperties!!, "\r\n"))
+      val customProperties = if (context.isLanguageServer) emptyMap() else customizer.getCustomIdeaProperties(context.applicationInfo)
+      val ideaPropertiesContent = if (customProperties.isEmpty()) ideaProperties!! else {
+        (ideaProperties!!.lineSequence() + customProperties.map { (k, v) -> "$k=$v" }).joinToString(separator = "\n")
+      }
+      Files.writeString(distBinDir.resolve(PROPERTIES_FILE_NAME), StringUtilRt.convertLineSeparators(ideaPropertiesContent, "\r\n"))
 
       if (context.isLanguageServer) {
         // no icon
