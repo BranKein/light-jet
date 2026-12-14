@@ -1,6 +1,6 @@
 # LightJet build and install
 
-How agents build and install LightJet on this Mac. Names and folders follow [lightjet-versioning.md](lightjet-versioning.md).
+How agents build and install LightJet on macOS and Windows (see [Windows](#windows)). Names and folders follow [lightjet-versioning.md](lightjet-versioning.md).
 
 ## Build
 
@@ -27,6 +27,25 @@ Known issues:
 - The first `open` after a reinstall sometimes does nothing. Check with `pgrep -f "<app>/Contents/MacOS"` and open it again.
 - A quit sent by `osascript` can return "user canceled (-128)" when the app shows an exit confirmation. The app then keeps running.
 - A JCEF SEVERE at startup ("JBCefApp$Holder <clinit> requests ProxyMigrationService") is old and harmless.
+
+## Windows
+
+The daily build is installed per user in `%LOCALAPPDATA%\Programs\LightJet` (process `idea64.exe`). Data lives in `%USERPROFILE%\.lightjet`, as on macOS.
+
+### Full build and install
+
+- Build with the same `installers.cmd` command. Output: `out/idea-ce/artifacts/LightJet-<version>.exe`. It takes about 10 minutes even when Bazel compiles everything from cache: most of the time goes to the distribution layout (documentation, searchable options, Maven artifacts) and the NSIS installer.
+- The installer asks for elevation (UAC). From an agent session, `LightJet-<version>.exe /S /D=<dir>` ends with exit code 1223 (cancelled) because nobody can approve the prompt. Ask the user to run the installer, or use the quick plugin update below when only bundled plugins changed.
+
+### Quick update of one bundled plugin
+
+When a change touches only the code or resources of a plugin with a single jar (for example `plugins/lightjet-t3code`), skip the installer:
+
+1. Quit LightJet and wait until `idea64.exe` from the install folder is gone.
+2. `powershell -ExecutionPolicy Bypass -File tools/lightjet-patch-plugin.ps1 -Plugin lightjet-t3code` (pass `-Target` when the Bazel target name differs from the folder name). It compiles the plugin with Bazel (seconds with a warm cache), builds the jar from the Bazel output plus `META-INF/plugin.xml` and the searchable options of the last full build in `out/idea-ce/dist.all`, and replaces the installed jar. The previous jar stays next to it as `<name>.jar.bak`.
+3. Start `idea64.exe` again and check `~/.lightjet/logs/idea.log`.
+
+Limits: changes to `plugin.xml`, to the plugin's dependencies, or to any platform module still need a full build. The script needs one earlier full build for `out/idea-ce/dist.all`.
 
 ## Version checks the build skips
 
