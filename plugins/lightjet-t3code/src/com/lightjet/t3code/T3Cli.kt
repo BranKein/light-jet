@@ -5,6 +5,7 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.process.ProcessOutput
 import com.intellij.execution.util.ExecUtil
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.util.SystemInfo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -34,8 +35,21 @@ internal object T3Cli {
       val args = listOfNotNull(T3Server.cli.toString(), "app", projectPath)
       if (run(args)?.succeeded() == true) return true
     }
-    if (!Files.exists(T3Server.macApp)) return false
-    return run(listOf("/usr/bin/open", "-a", T3Server.macApp.toString()))?.succeeded() == true
+    val app = T3Server.desktopApp?.takeIf(Files::exists) ?: return false
+    if (SystemInfo.isWindows) return startDetached(app.toString())
+    return run(listOf("/usr/bin/open", "-a", app.toString()))?.succeeded() == true
+  }
+
+  private fun startDetached(executable: String): Boolean = try {
+    GeneralCommandLine(executable).toProcessBuilder()
+      .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+      .redirectError(ProcessBuilder.Redirect.DISCARD)
+      .start()
+    true
+  }
+  catch (e: java.io.IOException) {
+    LOG.warn("failed to start the T3 desktop app", e)
+    false
   }
 
   fun serviceStatus(): String? {

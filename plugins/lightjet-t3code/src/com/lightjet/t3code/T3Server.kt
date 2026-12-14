@@ -1,5 +1,6 @@
 package com.lightjet.t3code
 
+import com.intellij.openapi.util.SystemInfo
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -21,8 +22,17 @@ import java.time.Duration
 internal object T3Server {
   val customHome: Path? = System.getenv("T3CODE_HOME")?.takeIf(String::isNotBlank)?.let(Path::of)?.toAbsolutePath()
   private val home = customHome ?: Path.of(System.getProperty("user.home"), ".t3")
-  val cli: Path = home.resolve("bin/t3")
-  val macApp: Path = Path.of("/Applications/T3 Code (Beta).app")
+  // The desktop app writes a batch launcher on Windows.
+  val cli: Path = home.resolve(if (SystemInfo.isWindows) "bin/t3.cmd" else "bin/t3")
+  val desktopApp: Path? = when {
+    SystemInfo.isMac -> Path.of("/Applications/T3 Code (Beta).app")
+    SystemInfo.isWindows -> {
+      val localAppData = System.getenv("LOCALAPPDATA")?.takeIf(String::isNotBlank)?.let(Path::of)
+                         ?: Path.of(System.getProperty("user.home"), "AppData", "Local")
+      localAppData.resolve("Programs/t3code/T3 Code (Beta).exe")
+    }
+    else -> null
+  }
   private val runtimeFile = home.resolve("userdata/server-runtime.json")
   val serviceLog: Path = home.resolve("userdata/logs/boot-service.log")
 
@@ -39,16 +49,18 @@ internal object T3Server {
 
   private val servicePlist = Path.of(System.getProperty("user.home"), "Library/LaunchAgents/com.t3tools.t3code.service.plist")
 
-  fun isServiceInstalled(): Boolean = Files.exists(servicePlist)
+  // The background service is only managed through launchd on macOS.
+  fun isServiceInstalled(): Boolean = SystemInfo.isMac && Files.exists(servicePlist)
 
   fun discover(): State {
-    if (!Files.exists(cli) && !Files.exists(macApp)) return State.NotInstalled
+    if (!Files.exists(cli) && desktopApp?.let(Files::exists) != true) return State.NotInstalled
 
     return try {
       val runtime = Json.parseToJsonElement(Files.readString(runtimeFile)) as? JsonObject
                     ?: return State.NotRunning
-      // A headless server (`t3 serve`, the background service) writes only `origin`, not `host`.
-      val host = (runtime["host"] as? JsonPrimitive)?.contentOrNull
+      // A headless server (`t3 serve`, the background service) writes only `origin`, not `host`,
+      // and the Windows desktop app writes a wildcard bind address as `host`; `origin` is what clients connect to.
+      val host = (runtime["host"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() && it !in WILDCARD_HOSTS }
                  ?: (runtime["origin"] as? JsonPrimitive)?.contentOrNull?.let { URI(it).host }
                  ?: return State.NotRunning
       val port = (runtime["port"] as? JsonPrimitive)?.intOrNull ?: return State.NotRunning
@@ -114,5 +126,6 @@ internal object T3Server {
     return (host.startsWith('[') || host.all { it.isDigit() || it == '.' }) && InetAddress.getByName(host).isLoopbackAddress
   }
 
+  private val WILDCARD_HOSTS = setOf("0.0.0.0", "::", "[::]", "::0", "[::0]")
   private val ENVIRONMENT_ID = Regex("[A-Za-z0-9-]{1,64}")
 }

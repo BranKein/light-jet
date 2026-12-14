@@ -1,9 +1,11 @@
 package com.lightjet.t3code
 
+import com.intellij.execution.ExecutionException
+import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.components.Service
-import java.io.File
 import java.io.IOException
+import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
 @Service(Service.Level.APP)
@@ -21,15 +23,20 @@ internal class T3ServeProcess : Disposable {
     // launchd starts the installed service; a server of our own would take the T3 home from it.
     if (T3Server.isServiceInstalled()) return true
     return try {
-      process = ProcessBuilder(T3Server.cli.toString(), "serve", "--no-browser")
-        .directory(File(System.getProperty("user.home")))
+      // GeneralCommandLine takes care of quoting when the CLI is a batch file on Windows.
+      process = GeneralCommandLine(T3Server.cli.toString(), "serve", "--no-browser")
+        .withWorkingDirectory(Path.of(System.getProperty("user.home")))
+        .apply { T3Server.customHome?.let { withEnvironment("T3CODE_HOME", it.toString()) } }
+        .toProcessBuilder()
         .redirectOutput(ProcessBuilder.Redirect.DISCARD)
         .redirectError(ProcessBuilder.Redirect.DISCARD)
-        .apply { T3Server.customHome?.let { environment()["T3CODE_HOME"] = it.toString() } }
         .start()
       true
     }
     catch (_: IOException) {
+      false
+    }
+    catch (_: ExecutionException) {
       false
     }
   }
